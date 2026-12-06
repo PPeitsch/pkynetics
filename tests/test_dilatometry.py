@@ -913,7 +913,8 @@ def test_second_derivative_rejects_a_prominence_outside_the_unit_interval(curve)
 
 
 @pytest.mark.parametrize(
-    "detection", ["derivative", "offset", "second_derivative", "double_tangent"]
+    "detection",
+    ["derivative", "offset", "offset_method", "second_derivative", "double_tangent"],
 )
 @pytest.mark.parametrize("method", ["lever", "tangent"])
 def test_every_detector_crosses_with_every_method(curve, detection, method):
@@ -930,7 +931,7 @@ def test_every_detector_crosses_with_every_method(curve, detection, method):
 # --- What the detectors do when there is nothing to find ------------------
 
 
-@pytest.mark.parametrize("detection", ["offset", "second_derivative"])
+@pytest.mark.parametrize("detection", ["offset", "offset_method", "second_derivative"])
 @pytest.mark.parametrize("shape", ["constant", "straight"])
 def test_a_curve_without_a_transformation_is_reported_as_such(detection, shape):
     """A run that never leaves its baseline has nothing to bracket.
@@ -954,7 +955,8 @@ def test_a_curve_without_a_transformation_is_reported_as_such(detection, shape):
 
 
 @pytest.mark.parametrize(
-    "detection", ["derivative", "offset", "second_derivative", "double_tangent"]
+    "detection",
+    ["derivative", "offset", "offset_method", "second_derivative", "double_tangent"],
 )
 def test_no_detector_cries_wolf_on_a_real_transformation(real_curve, detection):
     """The guard above must not fire on a curve that does transform."""
@@ -1609,4 +1611,84 @@ def test_a_detector_without_baselines_to_choose_refuses_the_option(curve):
     with pytest.raises(TypeError, match="baseline"):
         find_transformation_limits(
             temperature, strain, detection="second_derivative", baseline="adjacent"
+        )
+
+
+# --- The offset method ------------------------------------------------------
+
+# Where the sigmoid of the synthetic curve is 1 % and 99 % transformed
+SIGMOID_1_PERCENT = TRANSFORMATION_CENTRE - TRANSFORMATION_WIDTH * np.log(99.0)
+SIGMOID_99_PERCENT = TRANSFORMATION_CENTRE + TRANSFORMATION_WIDTH * np.log(99.0)
+
+
+def test_offset_method_is_registered_and_selectable():
+    assert "offset_method" in available_detectors()
+
+
+@pytest.mark.parametrize("cooling", [False, True])
+def test_offset_method_finds_one_percent_transformed(cooling):
+    """On straight baselines the lever fraction is the sigmoid itself, so the
+    answer is known exactly."""
+    temperature, strain = dilatometry_curve(cooling=cooling)
+
+    limits = find_transformation_limits(
+        temperature, strain, is_cooling=cooling, detection="offset_method"
+    )
+    found = sorted((temperature[limits.start_idx], temperature[limits.end_idx]))
+
+    assert found[0] == pytest.approx(SIGMOID_1_PERCENT, abs=1.0)
+    assert found[1] == pytest.approx(SIGMOID_99_PERCENT, abs=1.0)
+
+
+def test_a_larger_offset_method_fraction_narrows_the_limits(curve):
+    temperature, strain = curve
+
+    one = find_transformation_limits(temperature, strain, detection="offset_method")
+    five = find_transformation_limits(
+        temperature, strain, detection="offset_method", offset_fraction=0.05
+    )
+
+    assert one.start_idx < five.start_idx < five.end_idx < one.end_idx
+
+
+def test_offset_method_on_the_real_runs(real_curve, real_cooling_curve):
+    """Heating: the S of the lever fraction leaves 0 near 850 and reaches 1
+    near 935 degC. Cooling: the slow tail down to ~760 is part of the
+    transformation, and the end sits on it."""
+    temperature, strain = real_curve
+    limits = find_transformation_limits(temperature, strain, detection="offset_method")
+    assert temperature[limits.start_idx] == pytest.approx(848.0, abs=5.0)
+    assert temperature[limits.end_idx] == pytest.approx(934.0, abs=5.0)
+
+    temperature, strain = real_cooling_curve
+    limits = find_transformation_limits(
+        temperature, strain, is_cooling=True, detection="offset_method"
+    )
+    assert temperature[limits.start_idx] == pytest.approx(932.0, abs=5.0)
+    assert temperature[limits.end_idx] == pytest.approx(768.0, abs=8.0)
+
+
+def test_offset_method_needs_the_adjacent_baseline_past_a_change_of_slope():
+    """With the fixed window the baseline of the earlier regime tilts the
+    fraction, and the start comes out long before the transformation."""
+    temperature, strain = kinked_curve()
+
+    adjacent = find_transformation_limits(
+        temperature, strain, detection="offset_method"
+    )
+    fixed = find_transformation_limits(
+        temperature, strain, detection="offset_method", baseline="margin"
+    )
+
+    assert temperature[adjacent.start_idx] > KINKED_CENTRE - 45.0
+    assert temperature[fixed.start_idx] < temperature[adjacent.start_idx] - 20.0
+
+
+@pytest.mark.parametrize("fraction", [0.0, 0.5, 1.2])
+def test_offset_method_rejects_a_fraction_outside_its_range(curve, fraction):
+    temperature, strain = curve
+
+    with pytest.raises(ValueError, match="offset_fraction"):
+        find_transformation_limits(
+            temperature, strain, detection="offset_method", offset_fraction=fraction
         )
