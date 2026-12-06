@@ -93,18 +93,90 @@
     735-822 degC against 831.8, with any noise estimate (issue #120). The limits are where the
     departure crosses 5 % of the excursion, not where it begins (see issue #118).
 
-# --- Dilatometry: pending ---------------------------------------------------------
-
 - id: dilatometry.detection.offset
   target: pkynetics.technique_analysis.dilatometry.detection.offset.offset_limits
+  status: failed
+  date: 2026-12-06
+  commit: d1fa4cd
+  data:
+    - zry4 heating
+    - zry4 cooling
+    - "synthetic, Zry-4 outline: straight baselines, transformation 830-945 degC"
+    - "synthetic, same with the alpha slope drifting 0.41 -> 0.30 (x1e-3/K)"
+  how: >
+    Limits against offset_fraction (0.01-0.30, step 0.005) and the margin
+    (0.08-0.35, step 0.01) on all four curves, against derivative and against
+    the exact answer of the same rule on the synthetic runs; 20 noise seeds.
+    Plots reviewed by the maintainer on 2026-12-06.
+  evidence: ["PR #124"]
+  notes: >
+    Failed on review: the limits are wrong on the real runs and the name is
+    misleading. It measures the departure from one baseline as a fraction of
+    that baseline's largest excursion, not the offset method of the
+    literature (a transformed fraction), and the fixed baseline window of the
+    Zry-4 heating run fits the regime before the change of slope near 710
+    degC: the start comes out at 739 degC at the default 5 %. In DSC the
+    offset temperature is the end of an event. Deprecated in favour of
+    offset_method; also found: at margin 0.33 on heating the end limit
+    collapses onto the start.
+
+- id: dilatometry.detection.double_tangent
+  target: pkynetics.technique_analysis.dilatometry.detection.double_tangent.double_tangent_limits
+  status: issues
+  date: 2026-12-06
+  commit: d1fa4cd
+  data:
+    - zry4 heating
+    - zry4 cooling
+  how: >
+    The three-tangent construction drawn over both runs, baseline lines,
+    tangent and crossings marked on the curve, next to the lever fraction
+    normalised between the same lines. Plots reviewed by the maintainer on
+    2026-12-06.
+  evidence: ["PR #124", "issue #118"]
+  notes: >
+    The construction is the standard one and the maintainer's preferred
+    reading. Issue found: with the fixed margin window the initial baseline of
+    the Zry-4 heating run belongs to the regime before the change of slope
+    near 710 degC; baseline="adjacent" (PR #124) fits the stretch next to the
+    transformation and moves the start from 860 to 872 degC. Open: one tangent
+    cannot describe an asymmetric transformation (issue #118), and on cooling
+    the end (818 degC) leaves out the slow tail down to ~755, which is part of
+    the transformation. To be reviewed again with baseline="adjacent".
+
+- id: dilatometry.method.lever
+  target: pkynetics.technique_analysis.dilatometry.lever_method
+  status: issues
+  date: 2026-12-06
+  commit: d1fa4cd
+  data:
+    - zry4 heating
+    - zry4 cooling
+  how: >
+    The lever fraction normalised between the two baselines, plotted against
+    temperature for both runs. Plots reviewed by the maintainer on 2026-12-06.
+  evidence: ["PR #124"]
+  notes: >
+    The normalisation is the right one (the maintainer's reading: the S is the
+    same shape on heating and cooling). Issues: with the fixed margin window
+    the heating fraction is tilted by the baseline of the earlier regime
+    (fixed by baseline="adjacent", PR #124); the fraction is set to 0 / 1
+    outside the detector's limits, which clips the S when the limits sit
+    inside the transformation (double_tangent). To be reviewed again with
+    baseline="adjacent" and offset_method.
+
+# --- Dilatometry: pending ---------------------------------------------------------
+
+- id: dilatometry.detection.offset_method
+  target: pkynetics.technique_analysis.dilatometry.detection.offset_method.offset_method_limits
+  status: pending
+
+- id: dilatometry.baseline.adjacent
+  target: pkynetics.technique_analysis.dilatometry.adjacent_segment_masks
   status: pending
 
 - id: dilatometry.detection.second_derivative
   target: pkynetics.technique_analysis.dilatometry.detection.second_derivative.second_derivative_limits
-  status: pending
-
-- id: dilatometry.detection.double_tangent
-  target: pkynetics.technique_analysis.dilatometry.detection.double_tangent.double_tangent_limits
   status: pending
 
 - id: dilatometry.detection.statistical
@@ -113,10 +185,6 @@
 
 - id: dilatometry.margin_auto
   target: pkynetics.technique_analysis.dilatometry.stable_margin
-  status: pending
-
-- id: dilatometry.method.lever
-  target: pkynetics.technique_analysis.dilatometry.lever_method
   status: pending
 
 - id: dilatometry.method.tangent
