@@ -29,6 +29,7 @@ from pkynetics.technique_analysis.dilatometry import (
     find_transformation_limits,
     get_detector,
     get_linear_segment_masks,
+    lever_method,
     max_backward_step,
     tangent_method,
 )
@@ -1692,3 +1693,57 @@ def test_offset_method_rejects_a_fraction_outside_its_range(curve, fraction):
         find_transformation_limits(
             temperature, strain, detection="offset_method", offset_fraction=fraction
         )
+
+
+# --- The lever rule on the adjacent baselines --------------------------------
+
+
+def test_lever_on_adjacent_baselines_centres_the_kinked_transformation():
+    """The midpoint is where half has transformed; with the baseline of the
+    earlier regime the fraction is tilted and the midpoint moves."""
+    temperature, strain = kinked_curve()
+
+    adjacent = lever_method(
+        temperature,
+        strain,
+        is_cooling=False,
+        detection="offset_method",
+        baseline="adjacent",
+    )
+
+    assert adjacent["mid_temperature"] == pytest.approx(KINKED_CENTRE, abs=2.0)
+    assert adjacent["parameters"]["baseline"] == "adjacent"
+
+
+def test_lever_hands_its_baseline_to_a_detector_that_fits_lines():
+    temperature, strain = kinked_curve()
+
+    result = lever_method(
+        temperature,
+        strain,
+        is_cooling=False,
+        detection="offset_method",
+        baseline="margin",
+    )
+    alone = find_transformation_limits(
+        temperature, strain, detection="offset_method", baseline="margin"
+    )
+
+    assert result["start_temperature"] == pytest.approx(temperature[alone.start_idx])
+
+
+def test_lever_rejects_an_unknown_baseline(curve):
+    temperature, strain = curve
+
+    with pytest.raises(ValueError, match="margin, adjacent"):
+        lever_method(temperature, strain, is_cooling=False, baseline="nearby")
+
+
+def test_analyze_passes_the_baseline_to_the_lever_rule(curve):
+    temperature, strain = curve
+
+    result = analyze_dilatometry_curve(
+        temperature, strain, detection="offset_method", baseline="adjacent"
+    )
+
+    assert result["parameters"]["baseline"] == "adjacent"

@@ -89,6 +89,7 @@ def calculate_transformed_fraction_lever(
     end_temp: float,
     margin_percent: float = 0.2,
     min_points_fit: int = 5,
+    baseline_masks: Optional[Tuple[NDArray[np.bool_], NDArray[np.bool_]]] = None,
 ) -> Tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
     """Calculate transformed fraction using the lever rule method with extrapolated baselines.
 
@@ -99,6 +100,10 @@ def calculate_transformed_fraction_lever(
         end_temp: Transformation end temperature (lower for cooling).
         margin_percent: Fraction of temperature range used to define linear regions for fitting.
         min_points_fit: Minimum points required for linear fitting.
+        baseline_masks: The points each baseline is fitted on, as a pair of
+            boolean masks (initial, final). When given, ``margin_percent`` is
+            not used; see
+            :func:`~pkynetics.technique_analysis.dilatometry.adjacent_segment_masks`.
 
     Returns:
         Tuple containing:
@@ -126,10 +131,13 @@ def calculate_transformed_fraction_lever(
     if not is_cooling and start_temp >= end_temp:
         raise ValueError("For heating, start_temp must be less than end_temp.")
 
-    # Determine regions for linear fitting using margin_percent
-    start_mask_fit, end_mask_fit = get_linear_segment_masks(
-        temperature, margin_percent, is_cooling
-    )
+    # Determine regions for linear fitting
+    if baseline_masks is not None:
+        start_mask_fit, end_mask_fit = baseline_masks
+    else:
+        start_mask_fit, end_mask_fit = get_linear_segment_masks(
+            temperature, margin_percent, is_cooling
+        )
 
     # Perform linear fitting (will raise ValueError if insufficient points)
     before_fit_coeffs, after_fit_coeffs = fit_linear_segments(
