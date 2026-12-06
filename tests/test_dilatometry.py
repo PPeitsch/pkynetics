@@ -1747,3 +1747,14 @@ def test_analyze_passes_the_baseline_to_the_lever_rule(curve):
     )
 
     assert result["parameters"]["baseline"] == "adjacent"
+
+
+def test_the_old_offset_detector_is_deprecated_but_unchanged(real_curve):
+    temperature, strain = real_curve
+
+    with pytest.warns(FutureWarning, match="offset_method"):
+        limits = find_transformation_limits(temperature, strain, detection="offset")
+
+    # What it gave before the deprecation (see the comparison in the docs).
+    assert temperature[limits.start_idx] == pytest.approx(739.0, abs=2.0)
+    assert temperature[limits.end_idx] == pytest.approx(923.0, abs=2.0)
