@@ -3,7 +3,7 @@
 project = "Pkynetics"
 copyright = "2024, Pablo Peitsch"
 author = "Pablo Peitsch"
-release = "0.7.0"
+release = "0.8.0"
 
 extensions = [
     "sphinx.ext.autodoc",

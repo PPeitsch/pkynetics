@@ -32,8 +32,10 @@ A Python library for thermal analysis kinetic methods, providing tools for data 
   - Ozawa-Flynn-Wall (OFW)
 - Dilatometry analysis:
   - Transformed fraction by the lever rule or the tangent method
-  - Five detectors for the transformation limits (`derivative`, `offset`,
+  - Five detectors for the transformation limits (`derivative`, `offset_method`,
     `double_tangent`, `second_derivative`, `statistical`), chosen with `detection=`
+  - Baselines fitted on the straight stretch next to the transformation
+    (`baseline="adjacent"`), or on a fixed window at each end
   - Automatic baseline margin (`margin="auto"`)
   - `DilatometryAnalyzer`, which holds the analysis settings in one place
 - DSC analysis: baselines, peaks, thermal events and heat capacity
