@@ -20,6 +20,7 @@ from pkynetics.technique_analysis.dilatometry import (
     DilatometryAnalyzer,
     TransformationLimits,
     _strain_derivative,
+    adjacent_segment_masks,
     analyze_dilatometry_curve,
     available_detectors,
     calculate_transformed_fraction_lever,
@@ -27,6 +28,7 @@ from pkynetics.technique_analysis.dilatometry import (
     find_optimal_margin,
     find_transformation_limits,
     get_detector,
+    get_linear_segment_masks,
     max_backward_step,
     tangent_method,
 )
@@ -1442,3 +1444,118 @@ def test_a_spike_does_not_beat_the_transformation():
 
 def test_nothing_flagged_falls_back_to_the_middle():
     assert _dominant_run(np.zeros(100, dtype=bool), np.zeros(100)) == (15, 85)
+
+
+# --- Baselines next to the transformation ---------------------------------
+
+KINK = 680.0  # where the initial baseline changes slope
+KINKED_CENTRE = 790.0
+
+
+def kinked_curve(seed=0, noise=2e-6, cooling=False):
+    """A baseline that changes slope well before the transformation.
+
+    The shape of the Zry-4 heating run, which changes slope near 710 degC and
+    transforms above 840: a line fitted on the fixed window at the start of
+    the run belongs to the regime before the change.
+    """
+    temperature = np.linspace(600.0, 900.0, 1000)
+    baseline = np.where(
+        temperature < KINK,
+        1.2e-5 * (temperature - 600.0),
+        1.2e-5 * (KINK - 600.0) + 0.9e-5 * (temperature - KINK),
+    )
+    sigmoid = 1 / (1 + np.exp(-(temperature - KINKED_CENTRE) / 8.0))
+    rng = np.random.default_rng(seed)
+    strain = baseline - 2e-3 * sigmoid + rng.normal(0.0, noise, temperature.size)
+    if cooling:
+        return temperature[::-1], strain[::-1]
+    return temperature, strain
+
+
+def test_the_adjacent_baseline_is_past_the_change_of_slope():
+    temperature, strain = kinked_curve()
+
+    initial, final = adjacent_segment_masks(temperature, strain)
+
+    assert temperature[initial].min() > KINK
+    assert temperature[initial].max() < KINKED_CENTRE - 30.0
+    assert temperature[final].min() > KINKED_CENTRE + 30.0
+
+
+def test_the_fixed_window_is_not():
+    """What the adjacent baseline is for: the default window straddles the
+    change of slope."""
+    temperature, strain = kinked_curve()
+
+    initial, _ = get_linear_segment_masks(temperature, 0.2)
+
+    assert temperature[initial].min() < KINK
+
+
+def test_the_adjacent_baseline_follows_the_ramp_direction():
+    temperature, strain = kinked_curve(cooling=True)
+
+    initial, final = adjacent_segment_masks(temperature, strain, is_cooling=True)
+
+    # Cooling: the initial baseline is the high-temperature side.
+    assert temperature[initial].min() > KINKED_CENTRE + 30.0
+    assert KINK < temperature[final].min() < temperature[final].max() < 770.0
+
+
+@pytest.mark.parametrize("penalty", [2.0, 3.0, 5.0])
+@pytest.mark.parametrize("seed", range(5))
+def test_the_adjacent_baseline_holds_across_the_penalty_and_the_noise(penalty, seed):
+    """Which straight segment is taken moves with the penalty and the noise;
+    that it lies between the change of slope and the transformation must not."""
+    temperature, strain = kinked_curve(seed=seed)
+
+    initial, final = adjacent_segment_masks(temperature, strain, penalty=penalty)
+
+    assert temperature[initial].min() > KINK - 5.0
+    assert temperature[initial].max() < KINKED_CENTRE - 30.0
+    assert temperature[final].min() > KINKED_CENTRE + 30.0
+
+
+def test_the_adjacent_baseline_on_the_real_runs(real_curve, real_cooling_curve):
+    """Past the change of slope near 710 degC on heating; past the slow tail of
+    the transformation (820-755 degC) on cooling."""
+    temperature, strain = real_curve
+    initial, final = adjacent_segment_masks(temperature, strain)
+    assert temperature[initial].min() > 720.0
+    assert temperature[initial].max() < 845.0
+    assert temperature[final].min() > 925.0
+
+    temperature, strain = real_cooling_curve
+    initial, final = adjacent_segment_masks(temperature, strain, is_cooling=True)
+    assert temperature[initial].min() > 935.0
+    assert temperature[final].max() < 760.0
+
+
+def test_no_qualifying_segment_falls_back_to_the_fixed_window():
+    temperature, strain = kinked_curve()
+
+    with pytest.warns(UserWarning, match="Using the fixed 20% window"):
+        initial, final = adjacent_segment_masks(
+            temperature, strain, slope_tolerance=1e-9
+        )
+
+    fixed_initial, fixed_final = get_linear_segment_masks(temperature, 0.2)
+    assert np.array_equal(initial, fixed_initial)
+    assert np.array_equal(final, fixed_final)
+
+
+@pytest.mark.parametrize(
+    "option, value",
+    [("penalty", 0.0), ("slope_tolerance", 0.0), ("min_width_fraction", 1.0)],
+)
+def test_adjacent_segment_masks_rejects_impossible_settings(option, value):
+    temperature, strain = kinked_curve()
+
+    with pytest.raises(ValueError, match=option):
+        adjacent_segment_masks(temperature, strain, **{option: value})
+
+
+def test_adjacent_segment_masks_needs_enough_points():
+    with pytest.raises(ValueError, match="Insufficient data points"):
+        adjacent_segment_masks(np.linspace(600, 700, 10), np.zeros(10))

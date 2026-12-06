@@ -349,3 +349,225 @@ def calculate_fit_quality(
         deviation_fraction=float(deviation_fraction),
         warnings=warnings_list,
     )
+
+
+#: How ``baseline=`` picks the points each straight line is fitted on.
+#: ``"margin"`` is the fixed window at each end of the run; ``"adjacent"`` is
+#: the straight stretch right next to the transformation
+#: (:func:`adjacent_segment_masks`).
+BASELINE_CHOICES = ("margin", "adjacent")
+
+
+def _measurement_noise(strain: NDArray[np.float64]) -> float:
+    """Standard deviation of the measurement noise, from second differences.
+
+    A straight line and a gentle curve both vanish under a second difference,
+    so what is left is the noise: for white noise of standard deviation
+    sigma, the second difference has standard deviation sigma * sqrt(6). The
+    median absolute value keeps the transformation itself, a few points where
+    the second difference is large, from inflating it.
+    """
+    second = np.diff(strain, 2)
+    return float(np.median(np.abs(second)) / 0.6745 / np.sqrt(6.0))
+
+
+def _straight_segments(
+    x: NDArray[np.float64],
+    y: NDArray[np.float64],
+    penalty: float,
+    min_points: int,
+) -> List[Tuple[int, int]]:
+    """Split ``y(x)`` into straight segments, by penalised least squares.
+
+    Optimal partitioning: the segmentation minimises the sum of the residual
+    sums of squares of a line fitted to each segment, plus ``penalty`` per
+    segment. The residual sum of any stretch comes from cumulative sums in
+    constant time, so the whole search is quadratic in the number of points.
+
+    Returns:
+        ``(i, j)`` index ranges, ``x[i:j]``, in array order, covering the
+        whole input.
+    """
+    n = len(x)
+
+    def cumulative(values: NDArray[np.float64]) -> NDArray[np.float64]:
+        return np.concatenate([[0.0], np.cumsum(values)])
+
+    c_n = cumulative(np.ones(n))
+    c_x, c_y = cumulative(x), cumulative(y)
+    c_xx, c_xy, c_yy = cumulative(x * x), cumulative(x * y), cumulative(y * y)
+
+    best = np.full(n + 1, np.inf)
+    best[0] = -penalty
+    previous = np.zeros(n + 1, dtype=int)
+    for j in range(min_points, n + 1):
+        i = np.arange(0, j - min_points + 1)
+        count = c_n[j] - c_n[i]
+        sx, sy = c_x[j] - c_x[i], c_y[j] - c_y[i]
+        var_x = c_xx[j] - c_xx[i] - sx * sx / count
+        cov_xy = c_xy[j] - c_xy[i] - sx * sy / count
+        var_y = c_yy[j] - c_yy[i] - sy * sy / count
+        safe_var_x = np.where(var_x > 0, var_x, np.inf)
+        residual = np.maximum(var_y - cov_xy * cov_xy / safe_var_x, 0.0)
+        total = best[i] + residual + penalty
+        k = int(np.argmin(total))
+        best[j], previous[j] = total[k], int(i[k])
+
+    segments: List[Tuple[int, int]] = []
+    j = n
+    while j > 0:
+        segments.append((int(previous[j]), j))
+        j = int(previous[j])
+    return segments[::-1]
+
+
+def adjacent_segment_masks(
+    temperature: NDArray[np.float64],
+    strain: NDArray[np.float64],
+    is_cooling: bool = False,
+    margin_percent: float = 0.2,
+    window_length: Optional[int] = None,
+    polyorder: int = 2,
+    penalty: float = 3.0,
+    slope_tolerance: float = 0.5,
+    min_width_fraction: float = 0.05,
+) -> Tuple[NDArray[np.bool_], NDArray[np.bool_]]:
+    """The straight stretch right next to the transformation, on each side.
+
+    The baselines of a dilatometry run are not always one straight line from
+    the end of the run to the transformation. The Zry-4 heating run changes
+    slope near 710 degC (from about 375 to 290 x1e-6/K) and the
+    transformation starts above 840: a line fitted on the fixed window at the
+    start of the run (630-705 degC) belongs to the regime before the change,
+    and extrapolating it to the transformation misplaces everything read off
+    it. The line that matters is the tangent to the curve just before the
+    transformation, and just after it.
+
+    The curve is split into straight segments by penalised least squares
+    (:func:`_straight_segments`), with a penalty of
+    ``penalty * sigma**2 * ln(n)`` per segment, ``sigma`` being the
+    measurement noise -- the Bayesian information criterion for a straight
+    line. The middle of the transformation is the steepest point of the
+    curve relative to the baselines. Walking outwards from it on each side,
+    the first segment that looks like thermal expansion is taken: its slope
+    has the sign of the slope in the fixed ``margin_percent`` window at that
+    end and differs from it by at most ``slope_tolerance`` of it, and it spans
+    at least ``min_width_fraction`` of the temperature range. The steep part
+    of the transformation is straight too, and the slope test is what keeps it
+    out.
+
+    On the shipped runs the answer holds for ``penalty`` from 2 to 5: Zry-4
+    heating 793-835 / 935-963 degC, cooling 968-940 / 749-700 degC; synthetic
+    runs whose transformation starts at 830 degC end their initial segment at
+    832-833. From 8 up, the initial heating segment reaches into the bend of
+    the transformation.
+
+    The search is quadratic in the number of points: about a second for a few
+    thousand.
+
+    Args:
+        temperature: Array of temperature values.
+        strain: Array of strain values.
+        is_cooling: Whether this is a cooling segment.
+        margin_percent: The fixed window at each end, used only for the slope
+            the segments are compared against and as the fallback.
+        window_length: Savitzky-Golay window for the derivative that locates
+            the steepest point. Defaults to 5 % of the points.
+        polyorder: Polynomial order for that derivative.
+        penalty: Cost of one more segment, in units of
+            ``sigma**2 * ln(n)``.
+        slope_tolerance: Largest relative difference between a segment's
+            slope and the end window's for the segment to count as baseline.
+        min_width_fraction: Shortest segment taken, as a fraction of the
+            temperature range.
+
+    Returns:
+        Boolean masks for the initial and final baseline segments, in the
+        same sense as :func:`get_linear_segment_masks`. A side with no
+        segment that qualifies falls back to the fixed window, with a
+        warning.
+
+    Raises:
+        ValueError: If an argument is out of range or there are too few points.
+    """
+    from .curve_features import _strain_derivative
+    from .utilities import _smoothing_window
+
+    if penalty <= 0:
+        raise ValueError("penalty must be positive")
+    if slope_tolerance <= 0:
+        raise ValueError("slope_tolerance must be positive")
+    if not 0.0 < min_width_fraction < 1.0:
+        raise ValueError("min_width_fraction must be between 0 and 1 (exclusive)")
+
+    temperature = np.asarray(temperature, dtype=np.float64)
+    strain = np.asarray(strain, dtype=np.float64)
+    n_total = len(temperature)
+    if n_total < 20:
+        raise ValueError(f"Insufficient data points ({n_total}) to find baselines.")
+
+    margin_start, margin_end = get_linear_segment_masks(
+        temperature, margin_percent, is_cooling
+    )
+    if np.sum(margin_start) < 2 or np.sum(margin_end) < 2:
+        raise ValueError(
+            f"Margin {margin_percent:.1%} leaves fewer than 2 points in a "
+            f"baseline segment."
+        )
+    slope_start = float(
+        np.polyfit(temperature[margin_start], strain[margin_start], 1)[0]
+    )
+    slope_end = float(np.polyfit(temperature[margin_end], strain[margin_end], 1)[0])
+
+    if window_length is None:
+        window_length = _smoothing_window(n_total, 0.05, 5)
+    derivative = _strain_derivative(temperature, strain, window_length, polyorder)
+    reference = float(np.median(derivative[margin_start | margin_end]))
+    steepest = int(np.argmax(np.abs(derivative - reference)))
+
+    sigma = _measurement_noise(strain)
+    floor = float(np.finfo(float).eps) * max(1.0, float(np.max(np.abs(strain))))
+    scale = max(sigma, floor)
+    segments = _straight_segments(
+        temperature, strain, penalty * scale**2 * np.log(n_total), min_points=5
+    )
+
+    span = float(np.max(temperature) - np.min(temperature))
+    indices = np.arange(n_total)
+
+    def looks_like_baseline(i: int, j: int, slope_ref: float) -> bool:
+        if abs(temperature[j - 1] - temperature[i]) < min_width_fraction * span:
+            return False
+        slope = float(np.polyfit(temperature[i:j], strain[i:j], 1)[0])
+        if np.sign(slope) != np.sign(slope_ref):
+            return False
+        return abs(slope - slope_ref) <= slope_tolerance * abs(slope_ref)
+
+    # Which side of the steepest point each end window lies on, in array
+    # order: a run need not be stored in ramp order.
+    start_first = float(np.mean(indices[margin_start])) < steepest
+
+    def nearest(before: bool, slope_ref: float) -> Optional[Tuple[int, int]]:
+        if before:
+            candidates = [s for s in reversed(segments) if s[1] <= steepest]
+        else:
+            candidates = [s for s in segments if s[0] >= steepest]
+        return next((s for s in candidates if looks_like_baseline(*s, slope_ref)), None)
+
+    masks = []
+    for side, before, slope_ref, fallback in (
+        ("initial", start_first, slope_start, margin_start),
+        ("final", not start_first, slope_end, margin_end),
+    ):
+        found = nearest(before, slope_ref)
+        if found is None:
+            py_warnings.warn(
+                f"No straight segment next to the transformation looks like the "
+                f"{side} baseline. Using the fixed {margin_percent:.0%} window "
+                f"instead.",
+                UserWarning,
+            )
+            masks.append(fallback)
+        else:
+            masks.append((indices >= found[0]) & (indices < found[1]))
+    return masks[0], masks[1]

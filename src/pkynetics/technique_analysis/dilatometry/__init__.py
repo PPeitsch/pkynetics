@@ -29,6 +29,8 @@ from .detection import (
     stable_margin,
 )
 from .linear_segments import (
+    BASELINE_CHOICES,
+    adjacent_segment_masks,
     calculate_fit_quality,
     extrapolate_linear_segments,
     find_optimal_margin,
@@ -62,6 +64,8 @@ __all__ = [
     "extrapolate_linear_segments",
     "fit_linear_segments",
     "get_linear_segment_masks",
+    "adjacent_segment_masks",
+    "BASELINE_CHOICES",
     "get_extrapolated_values",
     "find_optimal_margin",
     "calculate_fit_quality",
