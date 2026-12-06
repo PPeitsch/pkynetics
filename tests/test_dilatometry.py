@@ -631,8 +631,13 @@ def test_result_reports_how_far_the_fraction_goes_backwards(real_curve, method):
 
     result = analyze_dilatometry_curve(temperature, strain, method=method)
 
-    # Measured on the shipped heating run; reported, not smoothed away.
-    assert result["max_backward_step"] == pytest.approx(0.0103, abs=5e-4)
+    # Measured on the shipped heating run; reported, not smoothed away. The
+    # lever rule reads it against its adjacent baselines (the default since
+    # 0.8.0), which lie closer together inside the transformation than the
+    # fixed-window ones, so the same noise is a larger share of the fraction
+    # (0.0103 with baseline="margin").
+    expected = 0.0130 if method == "lever" else 0.0103
+    assert result["max_backward_step"] == pytest.approx(expected, abs=5e-4)
 
 
 def test_max_backward_step_is_zero_for_a_rising_fraction():
@@ -1014,10 +1019,14 @@ def test_double_tangent_reproduces_the_reading_off_the_plot(real_curve):
     draw the tangent through the steepest part, take the crossings. It lands
     on 860-926, which is the visual reading recovered from the data rather
     than from someone's eye.
+
+    That is with the fixed baseline window, the default before 0.8.0.
     """
     temperature, strain = real_curve
 
-    limits = find_transformation_limits(temperature, strain, detection="double_tangent")
+    limits = find_transformation_limits(
+        temperature, strain, detection="double_tangent", baseline="margin"
+    )
 
     assert temperature[limits.start_idx] == pytest.approx(860.0, abs=5.0)
     assert temperature[limits.end_idx] == pytest.approx(926.0, abs=5.0)
@@ -1567,12 +1576,15 @@ def test_adjacent_segment_masks_needs_enough_points():
 def test_double_tangent_reads_the_tangent_next_to_the_transformation(real_curve):
     """On the Zry-4 heating run the fixed window fits the regime before the
     change of slope near 710 degC; the adjacent one fits the stretch the
-    construction drawn by hand uses, and the start moves up by about 12 K."""
+    construction drawn by hand uses, and the start moves up by about 12 K.
+    The adjacent baselines are the default since 0.8.0."""
     temperature, strain = real_curve
 
-    fixed = find_transformation_limits(temperature, strain, detection="double_tangent")
+    fixed = find_transformation_limits(
+        temperature, strain, detection="double_tangent", baseline="margin"
+    )
     adjacent = find_transformation_limits(
-        temperature, strain, detection="double_tangent", baseline="adjacent"
+        temperature, strain, detection="double_tangent"
     )
 
     assert temperature[adjacent.start_idx] == pytest.approx(872.0, abs=5.0)
@@ -1758,3 +1770,20 @@ def test_the_old_offset_detector_is_deprecated_but_unchanged(real_curve):
     # What it gave before the deprecation (see the comparison in the docs).
     assert temperature[limits.start_idx] == pytest.approx(739.0, abs=2.0)
     assert temperature[limits.end_idx] == pytest.approx(923.0, abs=2.0)
+
+
+def test_the_lever_rule_and_double_tangent_default_to_the_adjacent_baselines(
+    real_curve,
+):
+    temperature, strain = real_curve
+
+    result = analyze_dilatometry_curve(temperature, strain)
+    explicit = find_transformation_limits(
+        temperature, strain, detection="double_tangent", baseline="adjacent"
+    )
+    default = find_transformation_limits(
+        temperature, strain, detection="double_tangent"
+    )
+
+    assert result["parameters"]["baseline"] == "adjacent"
+    assert default == explicit

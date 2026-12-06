@@ -42,7 +42,7 @@ def _intersection(
 def double_tangent_limits(
     context: DetectionContext,
     tangent_window_fraction: float = 0.1,
-    baseline: str = "margin",
+    baseline: str = "adjacent",
 ) -> TransformationLimits:
     """Locate the transformation where its tangent meets each baseline.
 
@@ -69,12 +69,13 @@ def double_tangent_limits(
             steepest part of the transformation, as a fraction of the run.
             Wide enough to average out noise, narrow enough to stay on the
             straight part of the transformation.
-        baseline: Where the two baselines are fitted. ``"margin"``, the
-            default, is the fixed window at each end of the run.
-            ``"adjacent"`` is the straight stretch right next to the
+        baseline: Where the two baselines are fitted. ``"adjacent"``, the
+            default since 0.8.0, is the straight stretch right next to the
             transformation, which is what the construction drawn by hand uses:
             on the Zry-4 heating run the slope changes near 710 degC, and the
-            fixed window (630-705) fits the regime before the change. See
+            fixed window (630-705) fits the regime before the change.
+            ``"margin"`` is the fixed window at each end of the run, the
+            behaviour before 0.8.0. See
             :func:`~pkynetics.technique_analysis.dilatometry.adjacent_segment_masks`.
 
     Returns:

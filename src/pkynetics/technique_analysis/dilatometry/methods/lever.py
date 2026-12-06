@@ -31,7 +31,7 @@ def lever_method(
     find_inflection_margin: float = 0.2,
     min_points_fit: int = 5,  # Min points for fraction calculation fit
     detection: str = DEFAULT_DETECTION,
-    baseline: str = "margin",
+    baseline: str = "adjacent",
     **detection_options: Any,
 ) -> ReturnDict:
     """
@@ -49,9 +49,10 @@ def lever_method(
         min_points_fit: Minimum points for the linear fits used in fraction calculation.
         detection: Which detector locates the transformation limits.
         baseline: Where the two baselines of the lever rule are fitted.
-            ``"margin"``, the default, is the fixed window of
-            ``margin_percent_fraction`` at each end; ``"adjacent"`` is the
-            straight stretch right next to the transformation (see
+            ``"adjacent"``, the default since 0.8.0, is the straight stretch
+            right next to the transformation; ``"margin"`` is the fixed window
+            of ``margin_percent_fraction`` at each end, the behaviour before
+            0.8.0 (see
             :func:`~pkynetics.technique_analysis.dilatometry.adjacent_segment_masks`).
             It is passed on to the detector too when the detector fits
             baselines of its own (``double_tangent``, ``offset_method``) and

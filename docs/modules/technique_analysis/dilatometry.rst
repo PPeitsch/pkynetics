@@ -184,16 +184,13 @@ Detectors
    straight line describes; on one that proceeds in two stages the tangent is
    fitted across both and belongs to neither.
 
-   With ``baseline="adjacent"`` the two baselines are the straight stretches
-   right next to the transformation, which is what the construction drawn by
-   hand uses; on the Zry-4 heating run the start moves from 860 to 872 °C,
-   because the fixed window fits the regime before the change of slope near
-   710 °C.
-
-   On the Zry-4 heating run it returns 860-926 °C, which is the 855-935 that
-   used to be the reference value — the reading off the plot, recovered from
-   the data instead of from someone's eye. See :func:`find_transformation_limits`
-   for why that differs from the 839 °C the derivative detector reports.
+   Since 0.8.0 the two baselines are the straight stretches right next to the
+   transformation (``baseline="adjacent"``), which is what the construction
+   drawn by hand uses. On the Zry-4 heating run it returns 872-927 °C; with
+   the fixed window of earlier versions (``baseline="margin"``) it returned
+   860-926, because that window fits the regime before the change of slope
+   near 710 °C. See :func:`find_transformation_limits` for why both differ
+   from the 839 °C the derivative detector reports.
 
 ``statistical``
    A departure beyond the prediction interval of the baseline regression.
@@ -242,8 +239,8 @@ Detector                       Synthetic         Zry-4 heating     Zry-4 cooling
 ``offset_method``              704-796           848-934           932-768
 ``offset`` (deprecated)        721-779           739-923           921-783
 ``second_derivative``          735-765           878-926           931-837
-``double_tangent``             728-772           860-926           919-818
-``double_tangent``, adjacent   728-772           872-927           921-818
+``double_tangent``             728-772           872-927           921-818
+``double_tangent``, margin     728-772           860-926           919-818
 ``statistical``                658-842           717-927           931-766
 ============================== ================= ================= =================
 
@@ -258,15 +255,15 @@ The detectors that fit straight baselines (``double_tangent``,
 where those lines are fitted:
 
 ``"margin"``
-   The fixed window of ``margin`` at each end of the run. The default for
-   ``double_tangent`` and ``lever``, and what they have always done.
+   The fixed window of ``margin`` at each end of the run: what
+   ``double_tangent`` and ``lever`` did before 0.8.0.
 
 ``"adjacent"``
    The straight stretch right next to the transformation, found by
    :func:`adjacent_segment_masks`: the curve is split into straight segments
    by penalised least squares, and on each side of the steepest point the
    nearest segment whose slope looks like thermal expansion is taken. The
-   default for ``offset_method``.
+   default for all three since 0.8.0.
 
 The two differ when a baseline is not one straight line from the end of the
 run to the transformation. The Zry-4 heating run changes slope near 710 °C
@@ -278,7 +275,7 @@ slow tail of the transformation.
 .. code-block:: python
 
    analyze_dilatometry_curve(temperature, strain, method="lever",
-                             detection="offset_method", baseline="adjacent")
+                             detection="offset_method")
 
 ``lever`` hands its ``baseline`` to the detector when the detector fits lines
 of its own, so both read the same baselines. Note that ``lever`` sets the
