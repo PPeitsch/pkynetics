@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- An `offset_method` dilatometry detector: the offset method of the literature. The transformation starts where `offset_fraction` of it has happened (1 % by default) and ends at `1 - offset_fraction`, read off the lever-rule fraction between the two baselines at each temperature. On synthetic runs it lands within a kelvin of the exact answer; on the Zry-4 runs it reads 848-934 degC on heating and 932-768 on cooling.
+- `baseline="adjacent"` for `double_tangent`, `offset_method` and the `lever` method: the two baselines are fitted on the straight stretch right next to the transformation instead of the fixed window at each end of the run. `adjacent_segment_masks` finds it by splitting the curve into straight segments with penalised least squares and taking, on each side, the nearest segment whose slope looks like thermal expansion. The Zry-4 heating run changes slope near 710 degC, so the fixed window (630-705) fits the regime before the change; the adjacent segment is 793-835. It is the default for `offset_method`; `double_tangent` and `lever` keep `"margin"`, so their results do not change.
+
+### Deprecated
+- `detection="offset"`. It measures the departure from one baseline as a fraction of that baseline's largest excursion, which is not the offset method of the literature and drifts on a curved baseline (739 degC on the Zry-4 heating run, a hundred kelvin early); on its own, "offset" is also the end of an event in DSC. Use `offset_method`. It warns with a `FutureWarning` and gives the same results until it is removed.
+
 ### Fixed
 - The eicosane melting and stepped heat-capacity DSC examples read their runs from `src/pkynetics/data/`, where they no longer are since the data moved to pkynetics-data, and stopped with `FileNotFoundError`. They fetch them with `pkynetics.data.fetch` now, like the other examples.
 
