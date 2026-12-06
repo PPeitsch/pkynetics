@@ -1559,3 +1559,54 @@ def test_adjacent_segment_masks_rejects_impossible_settings(option, value):
 def test_adjacent_segment_masks_needs_enough_points():
     with pytest.raises(ValueError, match="Insufficient data points"):
         adjacent_segment_masks(np.linspace(600, 700, 10), np.zeros(10))
+
+
+def test_double_tangent_reads_the_tangent_next_to_the_transformation(real_curve):
+    """On the Zry-4 heating run the fixed window fits the regime before the
+    change of slope near 710 degC; the adjacent one fits the stretch the
+    construction drawn by hand uses, and the start moves up by about 12 K."""
+    temperature, strain = real_curve
+
+    fixed = find_transformation_limits(temperature, strain, detection="double_tangent")
+    adjacent = find_transformation_limits(
+        temperature, strain, detection="double_tangent", baseline="adjacent"
+    )
+
+    assert temperature[adjacent.start_idx] == pytest.approx(872.0, abs=5.0)
+    assert temperature[adjacent.end_idx] == pytest.approx(927.0, abs=5.0)
+    assert temperature[adjacent.start_idx] > temperature[fixed.start_idx] + 5.0
+
+
+def test_double_tangent_with_adjacent_baselines_on_cooling(real_cooling_curve):
+    temperature, strain = real_cooling_curve
+
+    limits = find_transformation_limits(
+        temperature,
+        strain,
+        is_cooling=True,
+        detection="double_tangent",
+        baseline="adjacent",
+    )
+
+    assert temperature[limits.start_idx] == pytest.approx(921.0, abs=5.0)
+    assert temperature[limits.end_idx] == pytest.approx(818.0, abs=5.0)
+
+
+def test_an_unknown_baseline_says_which_ones_exist(curve):
+    temperature, strain = curve
+
+    with pytest.raises(ValueError, match="margin, adjacent"):
+        find_transformation_limits(
+            temperature, strain, detection="double_tangent", baseline="nearby"
+        )
+
+
+def test_a_detector_without_baselines_to_choose_refuses_the_option(curve):
+    """baseline= belongs to the detectors that fit lines; the others do not
+    silently ignore it."""
+    temperature, strain = curve
+
+    with pytest.raises(TypeError, match="baseline"):
+        find_transformation_limits(
+            temperature, strain, detection="second_derivative", baseline="adjacent"
+        )
