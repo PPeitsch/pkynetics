@@ -1,12 +1,15 @@
 """The lever method."""
 
+import inspect
 from typing import Any, Optional, Tuple
 
 import numpy as np
 from numpy.typing import NDArray
 
-from ..detection import DEFAULT_DETECTION
+from ..detection import DEFAULT_DETECTION, get_detector
 from ..linear_segments import (
+    BASELINE_CHOICES,
+    adjacent_segment_masks,
     extrapolate_linear_segments,
     fit_linear_segments,
     get_linear_segment_masks,
@@ -28,6 +31,7 @@ def lever_method(
     find_inflection_margin: float = 0.2,
     min_points_fit: int = 5,  # Min points for fraction calculation fit
     detection: str = DEFAULT_DETECTION,
+    baseline: str = "adjacent",
     **detection_options: Any,
 ) -> ReturnDict:
     """
@@ -44,11 +48,31 @@ def lever_method(
         find_inflection_margin: Margin percentage for finding inflection points (0.1-0.4).
         min_points_fit: Minimum points for the linear fits used in fraction calculation.
         detection: Which detector locates the transformation limits.
+        baseline: Where the two baselines of the lever rule are fitted.
+            ``"adjacent"``, the default since 0.8.0, is the straight stretch
+            right next to the transformation; ``"margin"`` is the fixed window
+            of ``margin_percent_fraction`` at each end, the behaviour before
+            0.8.0 (see
+            :func:`~pkynetics.technique_analysis.dilatometry.adjacent_segment_masks`).
+            It is passed on to the detector too when the detector fits
+            baselines of its own (``double_tangent``, ``offset_method``) and
+            no ``baseline`` is given for it, so both read the same lines.
         **detection_options: Passed through to the chosen detector.
 
     Returns:
         Dictionary containing analysis results.
     """
+    if baseline.lower() not in BASELINE_CHOICES:
+        raise ValueError(
+            f"Unknown baseline: '{baseline}'. "
+            f"Available: {', '.join(BASELINE_CHOICES)}."
+        )
+    if (
+        "baseline" in inspect.signature(get_detector(detection)).parameters
+        and "baseline" not in detection_options
+    ):
+        detection_options["baseline"] = baseline
+
     # 1. Find transformation start and end points using the specified inflection margin
     start_temp, end_temp = find_inflection_points(
         temperature,
@@ -68,6 +92,16 @@ def lever_method(
             end_temp,
             margin_percent=margin_percent_fraction,
             min_points_fit=min_points_fit,
+            baseline_masks=(
+                adjacent_segment_masks(
+                    temperature,
+                    strain,
+                    is_cooling,
+                    margin_percent=margin_percent_fraction,
+                )
+                if baseline.lower() == "adjacent"
+                else None
+            ),
         )
     )
 
@@ -95,5 +129,6 @@ def lever_method(
             "find_inflection_margin": find_inflection_margin,
             "min_points_fit": min_points_fit,
             "detection": detection,
+            "baseline": baseline,
         },
     }

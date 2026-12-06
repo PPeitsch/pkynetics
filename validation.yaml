@@ -93,18 +93,137 @@
     735-822 degC against 831.8, with any noise estimate (issue #120). The limits are where the
     departure crosses 5 % of the excursion, not where it begins (see issue #118).
 
-# --- Dilatometry: pending ---------------------------------------------------------
-
 - id: dilatometry.detection.offset
   target: pkynetics.technique_analysis.dilatometry.detection.offset.offset_limits
-  status: pending
+  status: failed
+  date: 2026-12-06
+  commit: d1fa4cd
+  data:
+    - zry4 heating
+    - zry4 cooling
+    - "synthetic, Zry-4 outline: straight baselines, transformation 830-945 degC"
+    - "synthetic, same with the alpha slope drifting 0.41 -> 0.30 (x1e-3/K)"
+  how: >
+    Limits against offset_fraction (0.01-0.30, step 0.005) and the margin
+    (0.08-0.35, step 0.01) on all four curves, against derivative and against
+    the exact answer of the same rule on the synthetic runs; 20 noise seeds.
+    Plots reviewed by the maintainer on 2026-12-06.
+  evidence: ["PR #124"]
+  notes: >
+    Failed on review: the limits are wrong on the real runs and the name is
+    misleading. It measures the departure from one baseline as a fraction of
+    that baseline's largest excursion, not the offset method of the
+    literature (a transformed fraction), and the fixed baseline window of the
+    Zry-4 heating run fits the regime before the change of slope near 710
+    degC: the start comes out at 739 degC at the default 5 %. In DSC the
+    offset temperature is the end of an event. Deprecated in favour of
+    offset_method; also found: at margin 0.33 on heating the end limit
+    collapses onto the start.
 
-- id: dilatometry.detection.second_derivative
-  target: pkynetics.technique_analysis.dilatometry.detection.second_derivative.second_derivative_limits
-  status: pending
+- id: dilatometry.baseline.adjacent
+  target: pkynetics.technique_analysis.dilatometry.adjacent_segment_masks
+  files:
+    - src/pkynetics/technique_analysis/dilatometry/curve_features.py
+  status: validated
+  date: 2026-12-06
+  commit: 38015bc
+  data: &zry4_and_synthetic
+    - zry4 heating
+    - zry4 cooling
+    - "synthetic, Zry-4 outline: straight baselines, transformation 830-945 degC"
+    - "synthetic, same with the alpha slope drifting 0.41 -> 0.30 (x1e-3/K)"
+    - "synthetic, initial slope changing at 680 degC before a transformation at 790"
+  how: >
+    The segments taken on both real runs drawn over the curve, thick where
+    fitted and extrapolated across the run, next to the fixed-window line;
+    the limits of double_tangent and offset_method against the segmentation
+    penalty (1.5-12 x sigma^2 ln n). Plots reviewed by the maintainer on
+    2026-12-06.
+  evidence: ["PR #124"]
+  notes: >
+    Validated. Zry-4 heating 793-835 / 935-963 degC, past the change of slope
+    near 710 degC; cooling 940-968 / 700-749, past the slow tail of the
+    transformation. The limits read off them do not move for penalties 1.5-6
+    (heating) and 1.5-8 (cooling); the default, 3, is in the middle. Above
+    that the initial heating segment reaches into the bend and the final
+    cooling one onto the tail.
+
+- id: dilatometry.detection.offset_method
+  target: pkynetics.technique_analysis.dilatometry.detection.offset_method.offset_method_limits
+  files:
+    - src/pkynetics/technique_analysis/dilatometry/linear_segments.py
+    - src/pkynetics/technique_analysis/dilatometry/detection/base.py
+  status: validated
+  date: 2026-12-06
+  commit: 38015bc
+  data: *zry4_and_synthetic
+  how: >
+    The 1 % / 99 % points marked on the curve and on the lever fraction
+    normalised between the adjacent baselines, both real runs; against the
+    exact 1 % / 99 % of the synthetic runs; against the penalty of the
+    baseline segmentation. Plots reviewed by the maintainer on 2026-12-06.
+  evidence: ["PR #124"]
+  notes: >
+    Validated. Zry-4 heating 848 / 934 degC, cooling 932 / 768 (the end on the
+    slow tail, which is part of the transformation); synthetic runs 836 / 938
+    against an exact 837 / 938, with the drifting baseline too. With the fixed
+    window it would put the heating start at 713 degC.
 
 - id: dilatometry.detection.double_tangent
   target: pkynetics.technique_analysis.dilatometry.detection.double_tangent.double_tangent_limits
+  files:
+    - src/pkynetics/technique_analysis/dilatometry/linear_segments.py
+    - src/pkynetics/technique_analysis/dilatometry/detection/base.py
+  status: validated
+  date: 2026-12-06
+  commit: 38015bc
+  data:
+    - zry4 heating
+    - zry4 cooling
+  how: >
+    The three-tangent construction drawn over both runs with the adjacent
+    baselines: lines, middle tangent and crossings marked on the curve, next
+    to the lever fraction; the limits against the segmentation penalty. A
+    first round on 2026-12-06 with the fixed window found the initial baseline
+    belonged to the regime before 710 degC; reviewed again the same day with
+    the adjacent baselines.
+  evidence: ["PR #124", "issue #118"]
+  notes: >
+    Validated with baseline="adjacent" (the default since 0.8.0): Zry-4
+    heating 872 / 927 degC, cooling 921 / 818. By construction the crossings
+    sit inside the transformation: on cooling the end leaves out the slow tail
+    down to ~760, and one tangent cannot describe both ends of an asymmetric
+    transformation (issue #118). offset_method is the reading for the full
+    extent.
+
+- id: dilatometry.method.lever
+  target: pkynetics.technique_analysis.dilatometry.lever_method
+  files:
+    - src/pkynetics/technique_analysis/dilatometry/transformed_fraction.py
+    - src/pkynetics/technique_analysis/dilatometry/linear_segments.py
+  status: validated
+  date: 2026-12-06
+  commit: 38015bc
+  data:
+    - zry4 heating
+    - zry4 cooling
+  how: >
+    The lever fraction normalised between the adjacent baselines, plotted
+    against temperature for both runs with the detector limits marked on it.
+    A first round with the fixed window found the heating fraction tilted;
+    reviewed again on 2026-12-06 with the adjacent baselines.
+  evidence: ["PR #124"]
+  notes: >
+    Validated with baseline="adjacent" (the default since 0.8.0): the S runs
+    from 0 to 1 flat on either side on both runs. The fraction is set to 0 / 1
+    outside the detector's limits, so with limits inside the transformation
+    (double_tangent) the S is clipped there; with offset_method the clipping
+    is at most 1 %. Largest backward step on the heating run 0.0130.
+
+# --- Dilatometry: pending ---------------------------------------------------------
+
+- id: dilatometry.detection.second_derivative
+  target: pkynetics.technique_analysis.dilatometry.detection.second_derivative.second_derivative_limits
   status: pending
 
 - id: dilatometry.detection.statistical
@@ -113,10 +232,6 @@
 
 - id: dilatometry.margin_auto
   target: pkynetics.technique_analysis.dilatometry.stable_margin
-  status: pending
-
-- id: dilatometry.method.lever
-  target: pkynetics.technique_analysis.dilatometry.lever_method
   status: pending
 
 - id: dilatometry.method.tangent

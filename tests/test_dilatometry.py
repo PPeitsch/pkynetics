@@ -20,6 +20,7 @@ from pkynetics.technique_analysis.dilatometry import (
     DilatometryAnalyzer,
     TransformationLimits,
     _strain_derivative,
+    adjacent_segment_masks,
     analyze_dilatometry_curve,
     available_detectors,
     calculate_transformed_fraction_lever,
@@ -27,6 +28,8 @@ from pkynetics.technique_analysis.dilatometry import (
     find_optimal_margin,
     find_transformation_limits,
     get_detector,
+    get_linear_segment_masks,
+    lever_method,
     max_backward_step,
     tangent_method,
 )
@@ -628,8 +631,13 @@ def test_result_reports_how_far_the_fraction_goes_backwards(real_curve, method):
 
     result = analyze_dilatometry_curve(temperature, strain, method=method)
 
-    # Measured on the shipped heating run; reported, not smoothed away.
-    assert result["max_backward_step"] == pytest.approx(0.0103, abs=5e-4)
+    # Measured on the shipped heating run; reported, not smoothed away. The
+    # lever rule reads it against its adjacent baselines (the default since
+    # 0.8.0), which lie closer together inside the transformation than the
+    # fixed-window ones, so the same noise is a larger share of the fraction
+    # (0.0103 with baseline="margin").
+    expected = 0.0130 if method == "lever" else 0.0103
+    assert result["max_backward_step"] == pytest.approx(expected, abs=5e-4)
 
 
 def test_max_backward_step_is_zero_for_a_rising_fraction():
@@ -911,7 +919,8 @@ def test_second_derivative_rejects_a_prominence_outside_the_unit_interval(curve)
 
 
 @pytest.mark.parametrize(
-    "detection", ["derivative", "offset", "second_derivative", "double_tangent"]
+    "detection",
+    ["derivative", "offset", "offset_method", "second_derivative", "double_tangent"],
 )
 @pytest.mark.parametrize("method", ["lever", "tangent"])
 def test_every_detector_crosses_with_every_method(curve, detection, method):
@@ -928,7 +937,7 @@ def test_every_detector_crosses_with_every_method(curve, detection, method):
 # --- What the detectors do when there is nothing to find ------------------
 
 
-@pytest.mark.parametrize("detection", ["offset", "second_derivative"])
+@pytest.mark.parametrize("detection", ["offset", "offset_method", "second_derivative"])
 @pytest.mark.parametrize("shape", ["constant", "straight"])
 def test_a_curve_without_a_transformation_is_reported_as_such(detection, shape):
     """A run that never leaves its baseline has nothing to bracket.
@@ -952,7 +961,8 @@ def test_a_curve_without_a_transformation_is_reported_as_such(detection, shape):
 
 
 @pytest.mark.parametrize(
-    "detection", ["derivative", "offset", "second_derivative", "double_tangent"]
+    "detection",
+    ["derivative", "offset", "offset_method", "second_derivative", "double_tangent"],
 )
 def test_no_detector_cries_wolf_on_a_real_transformation(real_curve, detection):
     """The guard above must not fire on a curve that does transform."""
@@ -1009,10 +1019,14 @@ def test_double_tangent_reproduces_the_reading_off_the_plot(real_curve):
     draw the tangent through the steepest part, take the crossings. It lands
     on 860-926, which is the visual reading recovered from the data rather
     than from someone's eye.
+
+    That is with the fixed baseline window, the default before 0.8.0.
     """
     temperature, strain = real_curve
 
-    limits = find_transformation_limits(temperature, strain, detection="double_tangent")
+    limits = find_transformation_limits(
+        temperature, strain, detection="double_tangent", baseline="margin"
+    )
 
     assert temperature[limits.start_idx] == pytest.approx(860.0, abs=5.0)
     assert temperature[limits.end_idx] == pytest.approx(926.0, abs=5.0)
@@ -1442,3 +1456,334 @@ def test_a_spike_does_not_beat_the_transformation():
 
 def test_nothing_flagged_falls_back_to_the_middle():
     assert _dominant_run(np.zeros(100, dtype=bool), np.zeros(100)) == (15, 85)
+
+
+# --- Baselines next to the transformation ---------------------------------
+
+KINK = 680.0  # where the initial baseline changes slope
+KINKED_CENTRE = 790.0
+
+
+def kinked_curve(seed=0, noise=2e-6, cooling=False):
+    """A baseline that changes slope well before the transformation.
+
+    The shape of the Zry-4 heating run, which changes slope near 710 degC and
+    transforms above 840: a line fitted on the fixed window at the start of
+    the run belongs to the regime before the change.
+    """
+    temperature = np.linspace(600.0, 900.0, 1000)
+    baseline = np.where(
+        temperature < KINK,
+        1.2e-5 * (temperature - 600.0),
+        1.2e-5 * (KINK - 600.0) + 0.9e-5 * (temperature - KINK),
+    )
+    sigmoid = 1 / (1 + np.exp(-(temperature - KINKED_CENTRE) / 8.0))
+    rng = np.random.default_rng(seed)
+    strain = baseline - 2e-3 * sigmoid + rng.normal(0.0, noise, temperature.size)
+    if cooling:
+        return temperature[::-1], strain[::-1]
+    return temperature, strain
+
+
+def test_the_adjacent_baseline_is_past_the_change_of_slope():
+    temperature, strain = kinked_curve()
+
+    initial, final = adjacent_segment_masks(temperature, strain)
+
+    assert temperature[initial].min() > KINK
+    assert temperature[initial].max() < KINKED_CENTRE - 30.0
+    assert temperature[final].min() > KINKED_CENTRE + 30.0
+
+
+def test_the_fixed_window_is_not():
+    """What the adjacent baseline is for: the default window straddles the
+    change of slope."""
+    temperature, strain = kinked_curve()
+
+    initial, _ = get_linear_segment_masks(temperature, 0.2)
+
+    assert temperature[initial].min() < KINK
+
+
+def test_the_adjacent_baseline_follows_the_ramp_direction():
+    temperature, strain = kinked_curve(cooling=True)
+
+    initial, final = adjacent_segment_masks(temperature, strain, is_cooling=True)
+
+    # Cooling: the initial baseline is the high-temperature side.
+    assert temperature[initial].min() > KINKED_CENTRE + 30.0
+    assert KINK < temperature[final].min() < temperature[final].max() < 770.0
+
+
+@pytest.mark.parametrize("penalty", [2.0, 3.0, 5.0])
+@pytest.mark.parametrize("seed", range(5))
+def test_the_adjacent_baseline_holds_across_the_penalty_and_the_noise(penalty, seed):
+    """Which straight segment is taken moves with the penalty and the noise;
+    that it lies between the change of slope and the transformation must not."""
+    temperature, strain = kinked_curve(seed=seed)
+
+    initial, final = adjacent_segment_masks(temperature, strain, penalty=penalty)
+
+    assert temperature[initial].min() > KINK - 5.0
+    assert temperature[initial].max() < KINKED_CENTRE - 30.0
+    assert temperature[final].min() > KINKED_CENTRE + 30.0
+
+
+def test_the_adjacent_baseline_on_the_real_runs(real_curve, real_cooling_curve):
+    """Past the change of slope near 710 degC on heating; past the slow tail of
+    the transformation (820-755 degC) on cooling."""
+    temperature, strain = real_curve
+    initial, final = adjacent_segment_masks(temperature, strain)
+    assert temperature[initial].min() > 720.0
+    assert temperature[initial].max() < 845.0
+    assert temperature[final].min() > 925.0
+
+    temperature, strain = real_cooling_curve
+    initial, final = adjacent_segment_masks(temperature, strain, is_cooling=True)
+    assert temperature[initial].min() > 935.0
+    assert temperature[final].max() < 760.0
+
+
+def test_no_qualifying_segment_falls_back_to_the_fixed_window():
+    temperature, strain = kinked_curve()
+
+    with pytest.warns(UserWarning, match="Using the fixed 20% window"):
+        initial, final = adjacent_segment_masks(
+            temperature, strain, slope_tolerance=1e-9
+        )
+
+    fixed_initial, fixed_final = get_linear_segment_masks(temperature, 0.2)
+    assert np.array_equal(initial, fixed_initial)
+    assert np.array_equal(final, fixed_final)
+
+
+@pytest.mark.parametrize(
+    "option, value",
+    [("penalty", 0.0), ("slope_tolerance", 0.0), ("min_width_fraction", 1.0)],
+)
+def test_adjacent_segment_masks_rejects_impossible_settings(option, value):
+    temperature, strain = kinked_curve()
+
+    with pytest.raises(ValueError, match=option):
+        adjacent_segment_masks(temperature, strain, **{option: value})
+
+
+def test_adjacent_segment_masks_needs_enough_points():
+    with pytest.raises(ValueError, match="Insufficient data points"):
+        adjacent_segment_masks(np.linspace(600, 700, 10), np.zeros(10))
+
+
+def test_double_tangent_reads_the_tangent_next_to_the_transformation(real_curve):
+    """On the Zry-4 heating run the fixed window fits the regime before the
+    change of slope near 710 degC; the adjacent one fits the stretch the
+    construction drawn by hand uses, and the start moves up by about 12 K.
+    The adjacent baselines are the default since 0.8.0."""
+    temperature, strain = real_curve
+
+    fixed = find_transformation_limits(
+        temperature, strain, detection="double_tangent", baseline="margin"
+    )
+    adjacent = find_transformation_limits(
+        temperature, strain, detection="double_tangent"
+    )
+
+    assert temperature[adjacent.start_idx] == pytest.approx(872.0, abs=5.0)
+    assert temperature[adjacent.end_idx] == pytest.approx(927.0, abs=5.0)
+    assert temperature[adjacent.start_idx] > temperature[fixed.start_idx] + 5.0
+
+
+def test_double_tangent_with_adjacent_baselines_on_cooling(real_cooling_curve):
+    temperature, strain = real_cooling_curve
+
+    limits = find_transformation_limits(
+        temperature,
+        strain,
+        is_cooling=True,
+        detection="double_tangent",
+        baseline="adjacent",
+    )
+
+    assert temperature[limits.start_idx] == pytest.approx(921.0, abs=5.0)
+    assert temperature[limits.end_idx] == pytest.approx(818.0, abs=5.0)
+
+
+def test_an_unknown_baseline_says_which_ones_exist(curve):
+    temperature, strain = curve
+
+    with pytest.raises(ValueError, match="margin, adjacent"):
+        find_transformation_limits(
+            temperature, strain, detection="double_tangent", baseline="nearby"
+        )
+
+
+def test_a_detector_without_baselines_to_choose_refuses_the_option(curve):
+    """baseline= belongs to the detectors that fit lines; the others do not
+    silently ignore it."""
+    temperature, strain = curve
+
+    with pytest.raises(TypeError, match="baseline"):
+        find_transformation_limits(
+            temperature, strain, detection="second_derivative", baseline="adjacent"
+        )
+
+
+# --- The offset method ------------------------------------------------------
+
+# Where the sigmoid of the synthetic curve is 1 % and 99 % transformed
+SIGMOID_1_PERCENT = TRANSFORMATION_CENTRE - TRANSFORMATION_WIDTH * np.log(99.0)
+SIGMOID_99_PERCENT = TRANSFORMATION_CENTRE + TRANSFORMATION_WIDTH * np.log(99.0)
+
+
+def test_offset_method_is_registered_and_selectable():
+    assert "offset_method" in available_detectors()
+
+
+@pytest.mark.parametrize("cooling", [False, True])
+def test_offset_method_finds_one_percent_transformed(cooling):
+    """On straight baselines the lever fraction is the sigmoid itself, so the
+    answer is known exactly."""
+    temperature, strain = dilatometry_curve(cooling=cooling)
+
+    limits = find_transformation_limits(
+        temperature, strain, is_cooling=cooling, detection="offset_method"
+    )
+    found = sorted((temperature[limits.start_idx], temperature[limits.end_idx]))
+
+    assert found[0] == pytest.approx(SIGMOID_1_PERCENT, abs=1.0)
+    assert found[1] == pytest.approx(SIGMOID_99_PERCENT, abs=1.0)
+
+
+def test_a_larger_offset_method_fraction_narrows_the_limits(curve):
+    temperature, strain = curve
+
+    one = find_transformation_limits(temperature, strain, detection="offset_method")
+    five = find_transformation_limits(
+        temperature, strain, detection="offset_method", offset_fraction=0.05
+    )
+
+    assert one.start_idx < five.start_idx < five.end_idx < one.end_idx
+
+
+def test_offset_method_on_the_real_runs(real_curve, real_cooling_curve):
+    """Heating: the S of the lever fraction leaves 0 near 850 and reaches 1
+    near 935 degC. Cooling: the slow tail down to ~760 is part of the
+    transformation, and the end sits on it."""
+    temperature, strain = real_curve
+    limits = find_transformation_limits(temperature, strain, detection="offset_method")
+    assert temperature[limits.start_idx] == pytest.approx(848.0, abs=5.0)
+    assert temperature[limits.end_idx] == pytest.approx(934.0, abs=5.0)
+
+    temperature, strain = real_cooling_curve
+    limits = find_transformation_limits(
+        temperature, strain, is_cooling=True, detection="offset_method"
+    )
+    assert temperature[limits.start_idx] == pytest.approx(932.0, abs=5.0)
+    assert temperature[limits.end_idx] == pytest.approx(768.0, abs=8.0)
+
+
+def test_offset_method_needs_the_adjacent_baseline_past_a_change_of_slope():
+    """With the fixed window the baseline of the earlier regime tilts the
+    fraction, and the start comes out long before the transformation."""
+    temperature, strain = kinked_curve()
+
+    adjacent = find_transformation_limits(
+        temperature, strain, detection="offset_method"
+    )
+    fixed = find_transformation_limits(
+        temperature, strain, detection="offset_method", baseline="margin"
+    )
+
+    assert temperature[adjacent.start_idx] > KINKED_CENTRE - 45.0
+    assert temperature[fixed.start_idx] < temperature[adjacent.start_idx] - 20.0
+
+
+@pytest.mark.parametrize("fraction", [0.0, 0.5, 1.2])
+def test_offset_method_rejects_a_fraction_outside_its_range(curve, fraction):
+    temperature, strain = curve
+
+    with pytest.raises(ValueError, match="offset_fraction"):
+        find_transformation_limits(
+            temperature, strain, detection="offset_method", offset_fraction=fraction
+        )
+
+
+# --- The lever rule on the adjacent baselines --------------------------------
+
+
+def test_lever_on_adjacent_baselines_centres_the_kinked_transformation():
+    """The midpoint is where half has transformed; with the baseline of the
+    earlier regime the fraction is tilted and the midpoint moves."""
+    temperature, strain = kinked_curve()
+
+    adjacent = lever_method(
+        temperature,
+        strain,
+        is_cooling=False,
+        detection="offset_method",
+        baseline="adjacent",
+    )
+
+    assert adjacent["mid_temperature"] == pytest.approx(KINKED_CENTRE, abs=2.0)
+    assert adjacent["parameters"]["baseline"] == "adjacent"
+
+
+def test_lever_hands_its_baseline_to_a_detector_that_fits_lines():
+    temperature, strain = kinked_curve()
+
+    result = lever_method(
+        temperature,
+        strain,
+        is_cooling=False,
+        detection="offset_method",
+        baseline="margin",
+    )
+    alone = find_transformation_limits(
+        temperature, strain, detection="offset_method", baseline="margin"
+    )
+
+    assert result["start_temperature"] == pytest.approx(temperature[alone.start_idx])
+
+
+def test_lever_rejects_an_unknown_baseline(curve):
+    temperature, strain = curve
+
+    with pytest.raises(ValueError, match="margin, adjacent"):
+        lever_method(temperature, strain, is_cooling=False, baseline="nearby")
+
+
+def test_analyze_passes_the_baseline_to_the_lever_rule(curve):
+    temperature, strain = curve
+
+    result = analyze_dilatometry_curve(
+        temperature, strain, detection="offset_method", baseline="adjacent"
+    )
+
+    assert result["parameters"]["baseline"] == "adjacent"
+
+
+def test_the_old_offset_detector_is_deprecated_but_unchanged(real_curve):
+    temperature, strain = real_curve
+
+    with pytest.warns(FutureWarning, match="offset_method"):
+        limits = find_transformation_limits(temperature, strain, detection="offset")
+
+    # What it gave before the deprecation (see the comparison in the docs).
+    assert temperature[limits.start_idx] == pytest.approx(739.0, abs=2.0)
+    assert temperature[limits.end_idx] == pytest.approx(923.0, abs=2.0)
+
+
+def test_the_lever_rule_and_double_tangent_default_to_the_adjacent_baselines(
+    real_curve,
+):
+    temperature, strain = real_curve
+
+    result = analyze_dilatometry_curve(temperature, strain)
+    explicit = find_transformation_limits(
+        temperature, strain, detection="double_tangent", baseline="adjacent"
+    )
+    default = find_transformation_limits(
+        temperature, strain, detection="double_tangent"
+    )
+
+    assert result["parameters"]["baseline"] == "adjacent"
+    assert default == explicit

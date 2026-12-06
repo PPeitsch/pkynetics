@@ -1,5 +1,16 @@
 """The offset detector: a fixed departure from the extrapolated baseline.
 
+.. deprecated:: 0.8.0
+   Use ``detection="offset_method"``
+   (:mod:`~pkynetics.technique_analysis.dilatometry.detection.offset_method`).
+   This detector measures the departure from one baseline as a fraction of
+   that baseline's largest excursion anywhere in the run, which is not the
+   offset method of the literature and drifts on a curved baseline: on the
+   Zry-4 heating run it puts the start near 740 degC, a hundred kelvin early.
+   Its results are unchanged while it remains, and it will be removed in a
+   future version. "Offset" alone was also a confusing name next to DSC, where
+   the offset temperature is the end of an event.
+
 The analogue of the 0.2 % offset of a tensile test. Each baseline is fitted
 and extrapolated across the run, and the transformation is taken to begin
 where the strain has departed from it by a set amount.
@@ -72,6 +83,15 @@ def offset_limits(
             ValueError: If ``offset_fraction`` is not between 0 and 1, or a
                 baseline window is too short to fit.
     """
+    py_warnings.warn(
+        "detection='offset' is deprecated and will be removed in a future "
+        "version. It measures the departure from one baseline as a fraction of "
+        "its largest excursion, and drifts on a curved baseline. Use "
+        "detection='offset_method', the offset method of the literature: a "
+        "transformed fraction read off the lever rule.",
+        FutureWarning,
+        stacklevel=2,
+    )
     if not (0.0 < offset_fraction < 1.0):
         raise ValueError("offset_fraction must be between 0 and 1 (exclusive)")
 

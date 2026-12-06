@@ -11,11 +11,16 @@ through the whole call chain. Anything specific to a single detector stays a
 keyword argument of that detector.
 """
 
-from typing import Callable, NamedTuple
+from typing import Callable, NamedTuple, Tuple
 
 import numpy as np
 from numpy.typing import NDArray
 
+from ..linear_segments import (
+    BASELINE_CHOICES,
+    adjacent_segment_masks,
+    get_linear_segment_masks,
+)
 from ..types import TransformationLimits
 
 
@@ -48,4 +53,43 @@ class DetectionContext(NamedTuple):
 Detector = Callable[..., TransformationLimits]
 
 
-__all__ = ["DetectionContext", "Detector"]
+def baseline_masks(
+    context: DetectionContext, baseline: str
+) -> Tuple[NDArray[np.bool_], NDArray[np.bool_]]:
+    """The points each baseline is fitted on, for the detectors that take
+    ``baseline=``.
+
+    Args:
+        context: The curve and the shared detection settings.
+        baseline: ``"margin"``, the fixed window of ``context.margin`` at each
+            end of the run, or ``"adjacent"``, the straight stretch right next
+            to the transformation (see
+            :func:`~pkynetics.technique_analysis.dilatometry.adjacent_segment_masks`).
+
+    Returns:
+        Boolean masks for the initial and final baseline segments.
+
+    Raises:
+        ValueError: If ``baseline`` is not one of :data:`BASELINE_CHOICES`.
+    """
+    choice = baseline.lower()
+    if choice not in BASELINE_CHOICES:
+        raise ValueError(
+            f"Unknown baseline: '{baseline}'. "
+            f"Available: {', '.join(BASELINE_CHOICES)}."
+        )
+    if choice == "adjacent":
+        return adjacent_segment_masks(
+            context.temperature,
+            context.strain,
+            context.is_cooling,
+            margin_percent=context.margin,
+            window_length=context.window_length or None,
+            polyorder=context.polyorder,
+        )
+    return get_linear_segment_masks(
+        context.temperature, context.margin, context.is_cooling
+    )
+
+
+__all__ = ["DetectionContext", "Detector", "baseline_masks"]

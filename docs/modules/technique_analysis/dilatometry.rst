@@ -96,10 +96,12 @@ parameter:
 Parameter     Question                       Values
 ============= ============================== =================================
 ``method``    How far has it transformed?    ``lever``, ``tangent``
-``detection`` Where is the transformation?   ``derivative``, ``offset``,
+``detection`` Where is the transformation?   ``derivative``,
+                                             ``offset_method``,
                                              ``second_derivative``,
                                              ``double_tangent``,
                                              ``statistical``
+                                             (``offset``, deprecated)
 ============= ============================== =================================
 
 They cross freely — any detector combines with either method:
@@ -123,7 +125,26 @@ Detectors
    both shipped runs and the synthetic curve, and is the one to compare
    against.
 
-``offset``
+``offset_method``
+   The offset method of the dilatometry literature: the transformation
+   starts where ``offset_fraction`` of it has happened (1 % by default) and
+   ends at ``1 - offset_fraction``. The fraction is the lever rule between the
+   two baselines at each temperature, so the threshold is a share of the
+   transformation itself, not of the largest departure anywhere in the run.
+   It fits its baselines next to the transformation by default
+   (``baseline="adjacent"``, see below): with the fixed window, a baseline
+   that changes slope before the transformation tilts the fraction and the
+   start comes out a hundred kelvin early on the Zry-4 heating run. On
+   synthetic runs it lands within a kelvin of the exact 1 % and 99 %; on
+   cooling it puts the end on the slow tail of the transformation, which is
+   part of it.
+
+``offset`` (deprecated)
+   *Deprecated in 0.8.0, use* ``offset_method``. *It warns with a*
+   ``FutureWarning`` *and its results are unchanged while it remains.* On its
+   own, "offset" was also a confusing name next to DSC, where the offset
+   temperature is the end of an event.
+
    A fixed departure from the extrapolated baseline, the analogue of the
    0.2 % offset of a tensile test, set by ``offset_fraction`` as a fraction
    of the transformation excursion. Reproducible between runs, and
@@ -163,10 +184,13 @@ Detectors
    straight line describes; on one that proceeds in two stages the tangent is
    fitted across both and belongs to neither.
 
-   On the Zry-4 heating run it returns 860-926 °C, which is the 855-935 that
-   used to be the reference value — the reading off the plot, recovered from
-   the data instead of from someone's eye. See :func:`find_transformation_limits`
-   for why that differs from the 839 °C the derivative detector reports.
+   Since 0.8.0 the two baselines are the straight stretches right next to the
+   transformation (``baseline="adjacent"``), which is what the construction
+   drawn by hand uses. On the Zry-4 heating run it returns 872-927 °C; with
+   the fixed window of earlier versions (``baseline="margin"``) it returned
+   860-926, because that window fits the regime before the change of slope
+   near 710 °C. See :func:`find_transformation_limits` for why both differ
+   from the 839 °C the derivative detector reports.
 
 ``statistical``
    A departure beyond the prediction interval of the baseline regression.
@@ -197,8 +221,8 @@ Detectors
    Use it on a noisy run, where "is this more than noise" is the question
    worth asking.
 
-Choosing between them: ``derivative`` unless there is a reason, ``offset``
-when reproducibility between runs matters more than hitting the feet, and
+Choosing between them: ``derivative`` unless there is a reason,
+``offset_method`` when the limits are to be a stated transformed fraction, and
 ``second_derivative`` when the transition is sharp and clean and what is
 wanted is its steepest part, and ``double_tangent`` when the number has to
 match what a metallurgist would read off the chart by hand, and
@@ -207,19 +231,57 @@ departure is real at all.
 
 What they give on the same three runs:
 
-======================= ================= ================= =================
-Detector                Synthetic         Zry-4 heating     Zry-4 cooling
-                        (705-795)         (foot at 839-936) (938-757)
-======================= ================= ================= =================
-``derivative``          706-794           839-936           938-757
-``offset``              721-779           739-923           921-783
-``second_derivative``   735-765           878-926           931-837
-``double_tangent``      728-772           860-926           919-818
-``statistical``         658-842           717-927           931-766
-======================= ================= ================= =================
+============================== ================= ================= =================
+Detector                       Synthetic         Zry-4 heating     Zry-4 cooling
+                               (705-795)         (foot at 839-936) (938-757)
+============================== ================= ================= =================
+``derivative``                 706-794           839-936           938-757
+``offset_method``              704-796           848-934           932-768
+``offset`` (deprecated)        721-779           739-923           921-783
+``second_derivative``          735-765           878-926           931-837
+``double_tangent``             728-772           872-927           921-818
+``double_tangent``, margin     728-772           860-926           919-818
+``statistical``                658-842           717-927           931-766
+============================== ================= ================= =================
 
 They do not agree, and they are not meant to: each is bracketing a
 different definition of where a transformation is.
+
+Baselines
+---------
+
+The detectors that fit straight baselines (``double_tangent``,
+``offset_method``) and the ``lever`` method take ``baseline=``, which says
+where those lines are fitted:
+
+``"margin"``
+   The fixed window of ``margin`` at each end of the run: what
+   ``double_tangent`` and ``lever`` did before 0.8.0.
+
+``"adjacent"``
+   The straight stretch right next to the transformation, found by
+   :func:`adjacent_segment_masks`: the curve is split into straight segments
+   by penalised least squares, and on each side of the steepest point the
+   nearest segment whose slope looks like thermal expansion is taken. The
+   default for all three since 0.8.0.
+
+The two differ when a baseline is not one straight line from the end of the
+run to the transformation. The Zry-4 heating run changes slope near 710 °C
+(from about 375 to 290·10⁻⁶ K⁻¹) and transforms above 840: the fixed window,
+630-705 °C, fits the regime before the change, and the adjacent segment is
+793-835 °C. On cooling the adjacent final segment, 749-700 °C, lies past the
+slow tail of the transformation.
+
+.. code-block:: python
+
+   analyze_dilatometry_curve(temperature, strain, method="lever",
+                             detection="offset_method")
+
+``lever`` hands its ``baseline`` to the detector when the detector fits lines
+of its own, so both read the same baselines. Note that ``lever`` sets the
+fraction to 0 before the start and to 1 after the end: with the limits of
+``double_tangent``, which sit inside the transformation, that clips the S;
+with those of ``offset_method`` the clipping is at most the offset fraction.
 
 Methods
 -------
