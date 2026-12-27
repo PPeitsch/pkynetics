@@ -15,7 +15,11 @@ Developed on **Linux (Ubuntu)**, also used on **Windows** — detect the host an
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e .[dev]
+pre-commit install
 ```
+
+The hooks run `black`, `isort` and `mypy` from the active environment on each commit. They do
+not replace the pipeline below: tests and docs are not in them.
 
 ## The quality pipeline
 

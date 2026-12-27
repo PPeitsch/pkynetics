@@ -14,6 +14,8 @@ This document describes the standard development workflow for contributing to Pk
 | Run tests | `pytest tests/ -v` |
 | Run tests with coverage | `pytest tests/ -v --cov=src/pkynetics --cov-report=term-missing` |
 | Install dev | `pip install -e .[dev]` |
+| Install the commit hooks | `pre-commit install` |
+| Run the hooks on everything | `pre-commit run --all-files` |
 
 ---
 
@@ -37,6 +39,9 @@ source .venv/bin/activate
 
 # Install in development mode
 pip install -e .[dev]
+
+# Run black, isort and mypy before each commit
+pre-commit install
 ```
 
 ### Daily Workflow

@@ -83,10 +83,10 @@ Follow these [commit message guidelines](https://chris.beams.io/posts/git-commit
 ```
 [TAG] Concise change description in 50 chars or less
 
-More detailed explanation if needed. Wrap at 72 characters. Focus 
+More detailed explanation if needed. Wrap at 72 characters. Focus
 on WHY this change is being made rather than WHAT was changed.
 
-The code itself shows what changed; use this space to explain 
+The code itself shows what changed; use this space to explain
 motivation and context.
 
  - Bullet points welcome
@@ -108,10 +108,25 @@ For Python code:
 - Follow PEP 8
 - Use type hints
 - Write clear docstrings following NumPy style
-- Use `black` formatter with line length 100
+- Use `black` formatter with line length 88
 - Use `isort` for import sorting
 - Pass `mypy` checks with strict settings
 - Add appropriate tests with `pytest`
+
+### Pre-commit hooks
+
+The formatting, import order and type checks run on their own before each commit, through [pre-commit](https://pre-commit.com/), so a slip shows up on your machine instead of in CI. Set them up once per clone, with your virtual environment active:
+
+```bash
+pip install -e .[dev]
+pre-commit install
+```
+
+- `black`, `isort` and `mypy` run from the active environment, in the versions pinned in `pyproject.toml`, which are the ones CI uses. Commit with the environment active, or the hooks will not find them.
+- When a hook rewrites a file, the commit stops. Review the change, `git add` it and commit again.
+- `pre-commit run --all-files` checks the whole repository.
+
+The hooks do not run the tests or build the documentation; the full list of checks is in [WORKFLOW.md](../WORKFLOW.md).
 
 ## :scroll: Developer's Certificate
 

@@ -304,7 +304,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Code of Conduct following the Contributor Covenant
 - Contributing guidelines and templates for standardizing contributions
 - Security policy for vulnerability reporting
-- Issue templates for bug reports, documentation issues, and feature requests 
+- Issue templates for bug reports, documentation issues, and feature requests
 - GitHub Actions workflow for automated testing and publishing
 - New plotting functions for dilatometry data visualization
 - Enhanced dilatometry analysis functions for extrapolation and transformation calculations
