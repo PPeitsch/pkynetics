@@ -50,6 +50,7 @@ dev = [
     "black~=26.5.0",
     "isort~=9.0.0",
     "mypy~=2.3.0",
+    "pre-commit>=4.0,<5",
     "sphinx>=4.0.0,<6.0.0",
     "myst-parser>=1.0.0,<4",
     "pandas-stubs>=2.0.0,<4",

@@ -28,7 +28,7 @@ Fixes #
 - [ ] I have added type hints where applicable
 - [ ] I have updated the CHANGELOG.md
 - [ ] My changes generate no new mypy warnings
-- [ ] I have checked code formatting with `black` (line length 100)
+- [ ] I have checked code formatting with `black` (line length 88)
 - [ ] I have run `isort` for import sorting
 - [ ] My PR is based on the latest main branch and has no conflicts
 - [ ] I have added/updated docstrings in NumPy format
