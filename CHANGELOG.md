@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- A `flank_tangent` dilatometry detector: the onset and endset of thermal analysis, drawn on `dS/dT`. A tangent to each flank of the peak, extended to the baseline on its side, gives the limit there, so an asymmetric transformation gets a tangent per end instead of the single one of `double_tangent`. It needs no threshold. On the Zry-4 runs it reads 858-939 degC on heating and 940-803 on cooling, where it leaves out the slow tail and the smaller peak in it. (#118)
+
 
 ## [v0.8.0] - 2026-12-06
 

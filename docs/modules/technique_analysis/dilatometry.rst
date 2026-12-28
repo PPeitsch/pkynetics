@@ -100,6 +100,7 @@ Parameter     Question                       Values
                                              ``offset_method``,
                                              ``second_derivative``,
                                              ``double_tangent``,
+                                             ``flank_tangent``,
                                              ``statistical``
                                              (``offset``, deprecated)
 ============= ============================== =================================
@@ -192,6 +193,25 @@ Detectors
    near 710 °C. See :func:`find_transformation_limits` for why both differ
    from the 839 °C the derivative detector reports.
 
+``flank_tangent``
+   The onset and endset of thermal analysis, drawn on ``dS/dT``, where the
+   transformation is a peak: a tangent to each flank, through its steepest
+   part, extended outwards to the level of the baseline on that side. Each end
+   has its own tangent, so unlike ``double_tangent`` it describes an
+   asymmetric transformation, and its limits sit near the feet rather than
+   inside. It needs no threshold either, and reports where the curve separates
+   from the baseline by extrapolation rather than where the separation has
+   become detectable.
+
+   On the Zry-4 heating run it returns 858-939 °C, at any margin from 0.10 to
+   0.25 and within 2 K for a ``flank_window_fraction`` from 0.02 to 0.08.
+   Two things it does not see: a foot much gentler than the flank — on
+   heating the curve starts to bend at about 836; on cooling the slow tail,
+   with a smaller peak of its own near 778, goes on to about 760 and the end
+   comes out at 803 — and an abrupt start,
+   which the smoothing of the derivative rounds off, so the limit comes out
+   up to about 6 K early.
+
 ``statistical``
    A departure beyond the prediction interval of the baseline regression.
    Its threshold is the only one here with a stated meaning — a
@@ -225,7 +245,8 @@ Choosing between them: ``derivative`` unless there is a reason,
 ``offset_method`` when the limits are to be a stated transformed fraction, and
 ``second_derivative`` when the transition is sharp and clean and what is
 wanted is its steepest part, and ``double_tangent`` when the number has to
-match what a metallurgist would read off the chart by hand, and
+match what a metallurgist would read off the chart by hand,
+``flank_tangent`` when it has to be the onset and the endset of the peak, and
 ``statistical`` when the data are noisy and the question is whether a
 departure is real at all.
 
@@ -241,6 +262,7 @@ Detector                       Synthetic         Zry-4 heating     Zry-4 cooling
 ``second_derivative``          735-765           878-926           931-837
 ``double_tangent``             728-772           872-927           921-818
 ``double_tangent``, margin     728-772           860-926           919-818
+``flank_tangent``              717-783           858-939           940-803
 ``statistical``                658-842           717-927           931-766
 ============================== ================= ================= =================
 
@@ -251,7 +273,7 @@ Baselines
 ---------
 
 The detectors that fit straight baselines (``double_tangent``,
-``offset_method``) and the ``lever`` method take ``baseline=``, which says
+``flank_tangent``, ``offset_method``) and the ``lever`` method take ``baseline=``, which says
 where those lines are fitted:
 
 ``"margin"``
@@ -263,7 +285,7 @@ where those lines are fitted:
    :func:`adjacent_segment_masks`: the curve is split into straight segments
    by penalised least squares, and on each side of the steepest point the
    nearest segment whose slope looks like thermal expansion is taken. The
-   default for all three since 0.8.0.
+   default for all of them.
 
 The two differ when a baseline is not one straight line from the end of the
 run to the transformation. The Zry-4 heating run changes slope near 710 °C
