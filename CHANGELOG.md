@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `friedman_method` takes `conversion_window` (0.1 by default): how much conversion on either side of each level the reaction rate is fitted over. (#123)
+
+### Fixed
+- `friedman_method` no longer breaks down on conversion curves with a little noise. It took the rate from three neighbouring points, so with noise of 0.002 in conversion it returned `nan`, or activation energies from negative to twice the true value, without saying so. The rate now comes from a parabola fitted to the curve around each level: on the same curves it stays within 2 % of the true value. Clean single-step curves give the same results; on clean curves with several steps, a change of activation energy between two of them is spread over `conversion_window` on either side. Levels where a curve gives no rate, and levels left without an activation energy, are reported with a `UserWarning`. (#123)
 
 ## [v0.8.0] - 2026-12-06
 

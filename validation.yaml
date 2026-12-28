@@ -304,15 +304,31 @@
 - id: kinetics.kissinger
   target: pkynetics.model_fitting_methods.kissinger_method
   status: pending
+  notes: >
+    Not reviewed. On clean synthetic curves (issue #123; first order and Avrami n=2,
+    E = 150 kJ/mol, 5-40 K/min) it recovers E within 0.2 %.
 
 - id: kinetics.friedman
   target: pkynetics.model_free_methods.friedman_method
   status: pending
+  notes: >
+    Rate taken from a local fit since issue #123; plots waiting for the maintainer's
+    review. Synthetic curves only: there is no multi-rate run among the shipped data.
+    One step (four models, E = 150 kJ/mol): exact when clean; with noise of 0.002 in
+    conversion the RMS error is 0.7-1.5 kJ/mol at 1000 points and up to 3.5 at 200;
+    with 0.01, 4-9 kJ/mol. Known limit: a sharp change of E between two steps is
+    spread over conversion_window (0.1) on either side.
 
 - id: kinetics.ofw
   target: pkynetics.model_free_methods.ofw_method
   status: pending
+  notes: >
+    Not reviewed. On clean synthetic curves (issue #123) E comes out 0.8 % high, the
+    expected bias of the Doyle approximation; within 1.5 % with noise of 0.002.
 
 - id: kinetics.kas
   target: pkynetics.model_free_methods.kas_method
   status: pending
+  notes: >
+    Not reviewed. On clean synthetic curves (issue #123) it recovers E within 0.3 %;
+    within 1.5 % with noise of 0.002.

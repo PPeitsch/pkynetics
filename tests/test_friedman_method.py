@@ -1,8 +1,11 @@
 """Unit tests for the Friedman method."""
 
 import unittest
+import warnings
 
 import numpy as np
+import pytest
+from scipy.constants import R
 
 from pkynetics.model_free_methods import friedman_method
 
@@ -106,6 +109,122 @@ class TestFriedmanMethod(unittest.TestCase):
             friedman_method(
                 self.temperature_data, invalid_conv_data, self.heating_rates
             )
+
+
+# --- Noisy curves (issue #123) ----------------------------------------------
+
+E_TRUE = 150e3  # J/mol
+BETAS = [5.0, 10.0, 20.0, 40.0]  # K/min
+
+
+def first_order(betas=BETAS, noise=0.0, n_points=8001, order=1, span=(350.0, 750.0)):
+    """Curves of the rate equation integrated in temperature, not of an
+    approximation to it: first order, or Avrami-Erofeev for ``order`` > 1."""
+    rng = np.random.default_rng(0)
+    fine = np.linspace(350.0, 750.0, 200001)
+    k = 1e12 * 60 * np.exp(-E_TRUE / (R * fine))
+    integral = np.concatenate(([0.0], np.cumsum((k[1:] + k[:-1]) / 2 * np.diff(fine))))
+    temperature = np.linspace(*span, n_points)
+    conversions = [
+        np.clip(
+            1
+            - np.exp(-((np.interp(temperature, fine, integral) / beta) ** order))
+            + rng.normal(0, noise, n_points),
+            0,
+            1,
+        )
+        for beta in betas
+    ]
+    return [temperature] * len(betas), conversions
+
+
+@pytest.mark.parametrize("order", [1, 2])
+def test_clean_curves_give_the_exact_energy_without_a_warning(order):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        energy, factor, _, r_squared = friedman_method(*first_order(order=order), BETAS)
+
+    np.testing.assert_allclose(energy, E_TRUE, rtol=0.002)
+    assert np.all(factor > 0)
+    assert r_squared.min() > 0.9999
+
+
+@pytest.mark.parametrize("order", [1, 2])
+@pytest.mark.parametrize("n_points", [1000, 8001])
+def test_a_little_noise_does_not_break_the_energy(order, n_points):
+    """It used to come out as nan, or anywhere from negative to twice the
+    value, and worse the finer the sampling."""
+    energy, _, _, _ = friedman_method(
+        *first_order(order=order, noise=0.002, n_points=n_points), BETAS
+    )
+
+    np.testing.assert_allclose(energy, E_TRUE, rtol=0.04)
+
+
+def test_the_run_outside_the_reaction_does_not_matter():
+    """The window follows the reaction, not the length of the run."""
+    energy, _, _, _ = friedman_method(*first_order(span=(350.0, 1550.0)), BETAS)
+
+    np.testing.assert_allclose(energy, E_TRUE, rtol=0.002)
+
+
+def test_points_out_of_order_give_the_same_energy():
+    temperatures, conversions = first_order(noise=0.002, n_points=500)
+    expected = friedman_method(temperatures, conversions, BETAS)[0]
+
+    shuffle = np.random.default_rng(1).permutation(500)
+    energy = friedman_method(
+        [t[shuffle] for t in temperatures], [c[shuffle] for c in conversions], BETAS
+    )[0]
+
+    np.testing.assert_allclose(energy, expected)
+
+
+def test_levels_a_curve_does_not_reach_are_reported():
+    """Two runs stopped halfway: the levels they reach are not affected."""
+    temperatures, conversions = first_order()
+    for j in (0, 1):
+        reached = conversions[j] <= 0.5
+        temperatures[j] = temperatures[j][reached]
+        conversions[j] = conversions[j][reached]
+
+    with pytest.warns(UserWarning) as caught:
+        energy, _, levels, _ = friedman_method(temperatures, conversions, BETAS)
+
+    messages = [str(w.message) for w in caught]
+    assert len(messages) == 3
+    assert "heating rate 5 gives no reaction rate" in messages[0]
+    assert "heating rate 10 gives no reaction rate" in messages[1]
+    assert "No activation energy" in messages[2]
+    assert np.isnan(energy[levels > 0.5]).all()
+    np.testing.assert_allclose(energy[levels < 0.49], E_TRUE, rtol=0.01)
+
+
+def test_a_curve_that_levels_off_below_one_keeps_its_window_off_the_plateau():
+    temperatures, conversions = first_order()
+    conversions = [c * 0.5 for c in conversions]
+
+    with pytest.warns(UserWarning):
+        energy, _, levels, _ = friedman_method(temperatures, conversions, BETAS)
+
+    np.testing.assert_allclose(energy[levels < 0.49], E_TRUE, rtol=0.01)
+
+
+def test_a_curve_with_too_few_points_is_reported_not_fatal():
+    temperatures, conversions = first_order()
+    temperatures = temperatures[:3] + [np.array([500.0, 550.0, 600.0])]
+    conversions = conversions[:3] + [np.array([0.0, 0.5, 1.0])]
+
+    with pytest.warns(UserWarning, match="heating rate 40 gives no reaction rate"):
+        energy, _, _, _ = friedman_method(temperatures, conversions, BETAS)
+
+    np.testing.assert_allclose(energy, E_TRUE, rtol=0.002)
+
+
+@pytest.mark.parametrize("window", [0.0, -0.1, 0.6])
+def test_an_impossible_window_is_rejected(window):
+    with pytest.raises(ValueError, match="conversion_window"):
+        friedman_method(*first_order(), BETAS, conversion_window=window)
 
 
 if __name__ == "__main__":
