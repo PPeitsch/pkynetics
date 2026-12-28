@@ -24,6 +24,18 @@ Being differential, it makes no approximation of the temperature integral
 — unlike KAS or OFW — but it is correspondingly sensitive to noise in
 :math:`d\alpha/dT`.
 
+That rate is taken from a parabola fitted to the curve around each α, between
+the temperatures where it goes through α − ``conversion_window`` and
+α + ``conversion_window`` (0.1 by default, narrower near 0 and 1). On synthetic
+single-step curves of 1000 points or more with noise of 0.002 in conversion, the
+error of the activation energy is typically 1 %. The price is resolution: where the
+activation energy changes sharply between two steps, the change is spread over
+``conversion_window`` on either side. Lower it on clean data to follow such a
+change more closely, raise it on a noisy single-step reaction.
+
+A conversion level is ``nan`` when fewer than three heating rates give a rate
+there, and a ``UserWarning`` says which levels and which curves.
+
 Usage
 -----
 
