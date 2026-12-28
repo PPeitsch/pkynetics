@@ -222,6 +222,23 @@
 
 # --- Dilatometry: pending ---------------------------------------------------------
 
+- id: dilatometry.detection.flank_tangent
+  target: pkynetics.technique_analysis.dilatometry.detection.flank_tangent.flank_tangent_limits
+  files:
+    - src/pkynetics/technique_analysis/dilatometry/curve_features.py
+    - src/pkynetics/technique_analysis/dilatometry/linear_segments.py
+    - src/pkynetics/technique_analysis/dilatometry/detection/base.py
+  status: pending
+  notes: >
+    Measured, plots waiting for the maintainer's review (issue #118). Zry-4 heating
+    858 / 939 degC, cooling 940 / 803; at margins 0.08-0.25 they do not move, at 0.35
+    the heating end goes to 935. Windows 0.02-0.08: 3 K at most. Synthetic runs, ten
+    seeds, against the construction on the exact derivative: within 6 K, drifting
+    baselines and asymmetric transformations included; with four times the noise the
+    end is up to 10 K early. An abrupt start comes out 6 K early (smoothing).
+    To look at: on cooling dS/dT has a smaller second peak near 778 degC, which the
+    construction leaves out.
+
 - id: dilatometry.detection.second_derivative
   target: pkynetics.technique_analysis.dilatometry.detection.second_derivative.second_derivative_limits
   status: pending
