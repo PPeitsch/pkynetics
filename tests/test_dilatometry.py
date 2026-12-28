@@ -1787,3 +1787,91 @@ def test_the_lever_rule_and_double_tangent_default_to_the_adjacent_baselines(
 
     assert result["parameters"]["baseline"] == "adjacent"
     assert default == explicit
+
+
+# --- The derivative detector on a drifting baseline (issue #120) ------------
+
+
+def drifting_curve(seed=0, noise=2e-4):
+    """Zry-4 outline, transformation 830-945 degC, whose initial slope drifts from
+    0.41 to 0.30 x1e-3/K on the way to it."""
+    temperature = np.linspace(630.0, 1000.0, 617)
+    x = np.clip((temperature - 830.0) / 115.0, 0.0, 1.0)
+    fraction = x * x * (3 - 2 * x)
+    t = temperature - 630.0
+    before = 0.31 + 0.41e-3 * t - 0.11e-3 / 400.0 * t**2
+    after = np.interp(887.5, temperature, before) - 0.069
+    after = after + 0.44e-3 * (temperature - 887.5)
+    strain = (1 - fraction) * before + fraction * after
+    noise = np.random.default_rng(seed).normal(0.0, noise, len(temperature))
+    return temperature, strain + noise
+
+
+@pytest.mark.parametrize("margin", [0.1, 0.2, 0.3])
+@pytest.mark.parametrize("seed", [0, 1])
+def test_the_adjacent_slope_holds_on_a_drifting_baseline(margin, seed):
+    """Against the slope of the fixed window the start comes out 40 K early or
+    more; against the slope next to the transformation it does not."""
+    temperature, strain = drifting_curve(seed)
+
+    with warnings.catch_warnings():
+        # At 0.3 the final window is inside the transformation and says so
+        warnings.simplefilter("ignore")
+        fixed = find_transformation_limits(temperature, strain, margin=margin)
+        adjacent = find_transformation_limits(
+            temperature, strain, margin=margin, baseline="adjacent"
+        )
+
+    assert temperature[fixed.start_idx] < 800.0
+    assert temperature[adjacent.start_idx] == pytest.approx(831.0, abs=6.0)
+    assert temperature[adjacent.end_idx] == pytest.approx(943.0, abs=6.0)
+
+
+@pytest.mark.parametrize("margin", [0.1, 0.2, 0.35])
+def test_the_adjacent_slope_agrees_on_the_real_runs(
+    real_curve, real_cooling_curve, margin
+):
+    """At 0.35 no adjacent stretch is found after the heating transformation.
+    The fixed window stands in for it, and still has to be trimmed."""
+    for (temperature, strain), cooling, expected in (
+        (real_curve, False, (840.0, 938.0)),
+        (real_cooling_curve, True, (940.0, 757.0)),
+    ):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            limits = find_transformation_limits(
+                temperature,
+                strain,
+                is_cooling=cooling,
+                margin=margin,
+                baseline="adjacent",
+            )
+        assert temperature[limits.start_idx] == pytest.approx(expected[0], abs=2.0)
+        assert temperature[limits.end_idx] == pytest.approx(expected[1], abs=2.0)
+
+
+def test_the_derivative_detector_still_defaults_to_the_fixed_window(real_curve):
+    temperature, strain = real_curve
+
+    assert find_transformation_limits(
+        temperature, strain
+    ) == find_transformation_limits(temperature, strain, baseline="margin")
+
+
+def test_lever_passes_the_derivative_a_baseline_only_when_asked():
+    """The lever rule fits its own lines next to the transformation by default;
+    that must not move the limits of a detector with another default."""
+    temperature, strain = drifting_curve()
+
+    def start(**options):
+        return analyze_dilatometry_curve(
+            temperature, strain, method="lever", **options
+        )["start_temperature"]
+
+    def limit(**options):
+        limits = find_transformation_limits(temperature, strain, **options)
+        return temperature[limits.start_idx]
+
+    assert start() == limit()
+    assert start(baseline="adjacent") == limit(baseline="adjacent")
+    assert start() != start(baseline="adjacent")

@@ -16,7 +16,7 @@ from ..curve_features import _strain_derivative
 from ..linear_segments import get_linear_segment_masks
 from ..types import TransformationLimits
 from ..utilities import _dominant_run, _mad_scale, calculate_r2
-from .base import DetectionContext
+from .base import DetectionContext, baseline_masks
 
 #: Most times the baselines are re-estimated around the limits they give.
 #: Two or three passes settle it on real runs.
@@ -75,6 +75,7 @@ def _derivative_noise(
 def derivative_limits(
     context: DetectionContext,
     deviation_fraction: float = 0.05,
+    baseline: str = "margin",
 ) -> TransformationLimits:
     """Locate the transformation on the derivative of the strain.
 
@@ -101,6 +102,15 @@ def derivative_limits(
     window, the reach of the local fit -- is removed from both windows, and
     the limits are found again, until they stop moving.
 
+    All of that takes each baseline as one constant slope. Over a window at the
+    end of the run that is wrong when the slope drifts on its way to the
+    transformation: the derivative leaves the band around the window's median
+    long before anything transforms, and the start comes out 40-95 K early on
+    a synthetic run whose slope goes from 0.41 to 0.30 x1e-3/K (issue #120).
+    ``baseline="adjacent"`` takes the slope from the straight stretch right
+    next to the transformation instead, where the drift has already happened,
+    and lands within 5 K on the same run.
+
     The threshold has to clear the noise of the measurement, not the spread of
     the derivative over the baseline: a baseline whose slope drifts spreads its
     derivative too, and counting that as noise raised the threshold to 9-11 %
@@ -117,6 +127,12 @@ def derivative_limits(
         deviation_fraction: Fraction of the peak excursion of the derivative
             that still counts as transforming. 0.05 reproduces both a
             synthetic sigmoid and a real Zry-4 dilatometry run.
+        baseline: Where the slope of each baseline is measured. ``"margin"``,
+            the default, is the fixed window at each end of the run, less
+            whatever of the transformation is in it. ``"adjacent"`` is the
+            straight stretch right next to the transformation: the one to use
+            when the slope of a baseline drifts. See
+            :func:`~pkynetics.technique_analysis.dilatometry.adjacent_segment_masks`.
 
     Returns:
         :class:`TransformationLimits`, in array order.
@@ -126,7 +142,6 @@ def derivative_limits(
     """
     temperature = context.temperature
     strain = context.strain
-    is_cooling = context.is_cooling
     margin = context.margin
     polyorder = context.polyorder
     baseline_min_r2 = context.baseline_min_r2
@@ -140,7 +155,17 @@ def derivative_limits(
 
     derivative = _strain_derivative(temperature, strain, window_length, polyorder)
 
-    start_window, end_window = get_linear_segment_masks(temperature, margin, is_cooling)
+    start_window, end_window = baseline_masks(context, baseline)
+    # A side is the fixed window by choice, or because no straight stretch was
+    # found next to the transformation. Only that one can hold part of the
+    # transformation: an adjacent stretch was chosen to end where it begins.
+    fixed_start, fixed_end = (
+        np.array_equal(window, fixed)
+        for window, fixed in zip(
+            (start_window, end_window),
+            get_linear_segment_masks(temperature, margin, context.is_cooling),
+        )
+    )
     if np.sum(start_window) < 2 or np.sum(end_window) < 2:
         raise ValueError(
             f"Margin {margin:.1%} leaves fewer than 2 points in a baseline segment."
@@ -179,7 +204,7 @@ def derivative_limits(
             limits.append(_dominant_run(deviation > threshold, deviation)[side])
         return limits[0], limits[1]
 
-    # Take the transformation out of the baseline windows and look again,
+    # Take the transformation out of the fixed windows and look again,
     # until the limits stop moving. A window left with less than a smoothing
     # window of baseline cannot be trusted either, so the last limits that
     # had enough of it stand.
@@ -192,12 +217,15 @@ def derivative_limits(
     for _ in range(_MAX_PASSES):
         low, high = min(start_idx, end_idx), max(start_idx, end_idx)
         outside = (index < low - reach) | (index > high + reach)
-        trimmed_start, trimmed_end = start_window & outside, end_window & outside
+        trimmed_start = start_window & outside if fixed_start else start_window
+        trimmed_end = end_window & outside if fixed_end else end_window
         if np.array_equal(trimmed_start, start_mask) and np.array_equal(
             trimmed_end, end_mask
         ):
             break
-        if min(np.sum(trimmed_start), np.sum(trimmed_end)) < min_baseline:
+        if (fixed_start and np.sum(trimmed_start) < min_baseline) or (
+            fixed_end and np.sum(trimmed_end) < min_baseline
+        ):
             py_warnings.warn(
                 f"Once the transformation is taken out, a baseline window has "
                 f"fewer than {min_baseline} points left: the run has too little "
@@ -215,8 +243,14 @@ def derivative_limits(
 
     # A baseline that is not straight even with the transformation taken out
     # has reached into a second one, and every threshold above is then
-    # measured against the wrong thing
-    for mask, side_name in ((start_mask, "initial"), (end_mask, "final")):
+    # measured against the wrong thing. An adjacent stretch is straight by
+    # construction, and too short for R² to say anything about it.
+    for mask, side_name, fixed in (
+        (start_mask, "initial", fixed_start),
+        (end_mask, "final", fixed_end),
+    ):
+        if not fixed:
+            continue
         r2 = calculate_r2(
             temperature[mask],
             strain[mask],

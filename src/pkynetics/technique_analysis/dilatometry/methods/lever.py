@@ -31,7 +31,7 @@ def lever_method(
     find_inflection_margin: float = 0.2,
     min_points_fit: int = 5,  # Min points for fraction calculation fit
     detection: str = DEFAULT_DETECTION,
-    baseline: str = "adjacent",
+    baseline: Optional[str] = None,
     **detection_options: Any,
 ) -> ReturnDict:
     """
@@ -54,24 +54,27 @@ def lever_method(
             of ``margin_percent_fraction`` at each end, the behaviour before
             0.8.0 (see
             :func:`~pkynetics.technique_analysis.dilatometry.adjacent_segment_masks`).
-            It is passed on to the detector too when the detector fits
-            baselines of its own (``double_tangent``, ``offset_method``) and
-            no ``baseline`` is given for it, so both read the same lines.
+            When given, it is passed on to the detector too, if the detector
+            takes one, so both read the same baselines. When left out, the
+            detector keeps its own default: also ``"adjacent"`` for
+            ``double_tangent`` and ``offset_method``, ``"margin"`` for
+            ``derivative``.
         **detection_options: Passed through to the chosen detector.
 
     Returns:
         Dictionary containing analysis results.
     """
-    if baseline.lower() not in BASELINE_CHOICES:
+    lines = "adjacent" if baseline is None else baseline.lower()
+    if lines not in BASELINE_CHOICES:
         raise ValueError(
             f"Unknown baseline: '{baseline}'. "
             f"Available: {', '.join(BASELINE_CHOICES)}."
         )
     if (
-        "baseline" in inspect.signature(get_detector(detection)).parameters
-        and "baseline" not in detection_options
+        baseline is not None
+        and "baseline" in inspect.signature(get_detector(detection)).parameters
     ):
-        detection_options["baseline"] = baseline
+        detection_options.setdefault("baseline", baseline)
 
     # 1. Find transformation start and end points using the specified inflection margin
     start_temp, end_temp = find_inflection_points(
@@ -99,7 +102,7 @@ def lever_method(
                     is_cooling,
                     margin_percent=margin_percent_fraction,
                 )
-                if baseline.lower() == "adjacent"
+                if lines == "adjacent"
                 else None
             ),
         )
@@ -129,6 +132,6 @@ def lever_method(
             "find_inflection_margin": find_inflection_margin,
             "min_points_fit": min_points_fit,
             "detection": detection,
-            "baseline": baseline,
+            "baseline": lines,
         },
     }
