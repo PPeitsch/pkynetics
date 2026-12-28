@@ -14,6 +14,7 @@ from .adaptive import DEFAULT_CANDIDATES, stable_margin
 from .base import DetectionContext, Detector
 from .derivative import derivative_limits
 from .double_tangent import double_tangent_limits
+from .flank_tangent import flank_tangent_limits
 from .offset import offset_limits
 from .offset_method import offset_method_limits
 from .second_derivative import second_derivative_limits
@@ -23,6 +24,7 @@ from .statistical import statistical_limits
 DETECTORS: Dict[str, Detector] = {
     "derivative": derivative_limits,
     "double_tangent": double_tangent_limits,
+    "flank_tangent": flank_tangent_limits,
     "offset": offset_limits,
     "offset_method": offset_method_limits,
     "second_derivative": second_derivative_limits,
@@ -71,6 +73,7 @@ __all__ = [
     "DEFAULT_CANDIDATES",
     "derivative_limits",
     "double_tangent_limits",
+    "flank_tangent_limits",
     "offset_limits",
     "offset_method_limits",
     "second_derivative_limits",

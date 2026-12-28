@@ -920,7 +920,14 @@ def test_second_derivative_rejects_a_prominence_outside_the_unit_interval(curve)
 
 @pytest.mark.parametrize(
     "detection",
-    ["derivative", "offset", "offset_method", "second_derivative", "double_tangent"],
+    [
+        "derivative",
+        "offset",
+        "offset_method",
+        "second_derivative",
+        "double_tangent",
+        "flank_tangent",
+    ],
 )
 @pytest.mark.parametrize("method", ["lever", "tangent"])
 def test_every_detector_crosses_with_every_method(curve, detection, method):
@@ -937,7 +944,9 @@ def test_every_detector_crosses_with_every_method(curve, detection, method):
 # --- What the detectors do when there is nothing to find ------------------
 
 
-@pytest.mark.parametrize("detection", ["offset", "offset_method", "second_derivative"])
+@pytest.mark.parametrize(
+    "detection", ["offset", "offset_method", "second_derivative", "flank_tangent"]
+)
 @pytest.mark.parametrize("shape", ["constant", "straight"])
 def test_a_curve_without_a_transformation_is_reported_as_such(detection, shape):
     """A run that never leaves its baseline has nothing to bracket.
@@ -962,7 +971,14 @@ def test_a_curve_without_a_transformation_is_reported_as_such(detection, shape):
 
 @pytest.mark.parametrize(
     "detection",
-    ["derivative", "offset", "offset_method", "second_derivative", "double_tangent"],
+    [
+        "derivative",
+        "offset",
+        "offset_method",
+        "second_derivative",
+        "double_tangent",
+        "flank_tangent",
+    ],
 )
 def test_no_detector_cries_wolf_on_a_real_transformation(real_curve, detection):
     """The guard above must not fire on a curve that does transform."""
@@ -1332,7 +1348,8 @@ def test_auto_margin_steps_over_the_dead_zone(real_curve):
 
 
 @pytest.mark.parametrize(
-    "detection", ["derivative", "offset", "second_derivative", "double_tangent"]
+    "detection",
+    ["derivative", "offset", "second_derivative", "double_tangent", "flank_tangent"],
 )
 def test_auto_margin_works_for_every_detector(curve, detection):
     temperature, strain = curve
@@ -1787,3 +1804,123 @@ def test_the_lever_rule_and_double_tangent_default_to_the_adjacent_baselines(
 
     assert result["parameters"]["baseline"] == "adjacent"
     assert default == explicit
+
+
+# --- Tangents to the flanks of the peak (issue #118) ------------------------
+
+# On the synthetic curve dS/dT is the derivative of a logistic. Its flanks are
+# steepest ln(2 + sqrt(3)) widths from the centre, and the tangents there reach
+# the baseline sqrt(3) widths further out.
+FLANK_REACH = TRANSFORMATION_WIDTH * (np.log(2 + np.sqrt(3)) + np.sqrt(3))
+
+
+def asymmetric_curve(seed=0, noise=2e-4):
+    """Transformation 830-945 degC that starts slowly and ends fast."""
+    temperature = np.linspace(630.0, 1000.0, 617)
+    x = np.clip((temperature - 830.0) / 115.0, 0.0, 1.0) ** 2
+    fraction = x * x * (3 - 2 * x)
+    strain = 0.31 + 0.4e-3 * (temperature - 630.0) - 0.069 * fraction
+    return temperature, strain + np.random.default_rng(seed).normal(0, noise, 617)
+
+
+@pytest.mark.parametrize("cooling", [False, True])
+def test_flank_tangent_finds_the_exact_onset_and_endset(cooling):
+    temperature, strain = dilatometry_curve(cooling=cooling)
+
+    limits = find_transformation_limits(
+        temperature,
+        strain,
+        is_cooling=cooling,
+        detection="flank_tangent",
+        flank_window_fraction=0.02,
+        smooth_window_fraction=0.02,
+    )
+
+    found = sorted((temperature[limits.start_idx], temperature[limits.end_idx]))
+    assert found[0] == pytest.approx(TRANSFORMATION_CENTRE - FLANK_REACH, abs=1.0)
+    assert found[1] == pytest.approx(TRANSFORMATION_CENTRE + FLANK_REACH, abs=1.0)
+
+
+def test_flank_tangent_on_the_real_runs(real_curve, real_cooling_curve):
+    for (temperature, strain), cooling, expected in (
+        (real_curve, False, (858.0, 939.0)),
+        (real_cooling_curve, True, (940.0, 803.0)),
+    ):
+        for window in (0.02, 0.05, 0.08):
+            limits = find_transformation_limits(
+                temperature,
+                strain,
+                is_cooling=cooling,
+                detection="flank_tangent",
+                flank_window_fraction=window,
+            )
+            assert temperature[limits.start_idx] == pytest.approx(expected[0], abs=3.0)
+            assert temperature[limits.end_idx] == pytest.approx(expected[1], abs=3.0)
+
+
+def test_flank_tangent_describes_each_end_of_an_asymmetric_transformation():
+    """The onset of the slow side is 863 and the endset of the fast one 945; the
+    single tangent of double_tangent cuts well inside the slow side."""
+    temperature, strain = asymmetric_curve()
+
+    flank = find_transformation_limits(temperature, strain, detection="flank_tangent")
+    single = find_transformation_limits(temperature, strain, detection="double_tangent")
+
+    assert temperature[flank.start_idx] == pytest.approx(863.0, abs=5.0)
+    assert temperature[flank.end_idx] == pytest.approx(945.0, abs=5.0)
+    assert temperature[single.start_idx] > temperature[flank.start_idx] + 10.0
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_flank_tangent_does_not_take_noise_far_from_the_peak_for_a_flank(seed):
+    """On a noisy run the steepest stretch of dS/dT can be at the end of the run."""
+    temperature = np.linspace(630.0, 1000.0, 617)
+    x = np.clip((temperature - 830.0) / 115.0, 0.0, 1.0)
+    strain = 0.31 + 0.4e-3 * (temperature - 630.0) - 0.069 * x * x * (3 - 2 * x)
+    strain = strain + np.random.default_rng(seed).normal(0, 8e-4, 617)
+
+    limits = find_transformation_limits(
+        temperature, strain, detection="flank_tangent", baseline="margin"
+    )
+
+    assert temperature[limits.start_idx] == pytest.approx(830.0, abs=12.0)
+    assert temperature[limits.end_idx] == pytest.approx(945.0, abs=12.0)
+
+
+def test_flank_tangent_reports_a_crossing_outside_the_run():
+    """The run stops halfway down the trailing flank, so its final window
+    measures the flank and not a baseline."""
+    temperature, strain = dilatometry_curve()
+    kept = temperature < 765.0
+
+    with pytest.warns(UserWarning, match="outside the measured range|no flank"):
+        find_transformation_limits(
+            temperature[kept],
+            strain[kept],
+            detection="flank_tangent",
+            baseline="margin",
+            margin=0.02,
+            flank_window_fraction=0.3,
+        )
+
+
+@pytest.mark.parametrize("fraction", [0.0, 1.0, -0.1])
+def test_flank_tangent_rejects_a_window_outside_the_unit_interval(curve, fraction):
+    temperature, strain = curve
+
+    with pytest.raises(ValueError, match="flank_window_fraction"):
+        find_transformation_limits(
+            temperature,
+            strain,
+            detection="flank_tangent",
+            flank_window_fraction=fraction,
+        )
+
+
+def test_flank_tangent_needs_enough_points_in_each_baseline(curve):
+    temperature, strain = curve
+
+    with pytest.raises(ValueError, match="fewer than 2 points"):
+        find_transformation_limits(
+            temperature, strain, detection="flank_tangent", margin=0.0005
+        )
