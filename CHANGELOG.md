@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The `derivative` dilatometry detector takes `baseline="adjacent"`, which measures the slope of each baseline on the straight stretch right next to the transformation instead of the fixed window at the end of the run. When that slope drifts on its way to the transformation, the fixed window puts the start 40-95 degC early on a synthetic run; the adjacent stretch lands within 5. On the Zry-4 runs it gives 840-938 degC on heating (836-939 with the window) and 940-757 on cooling (938-757). The default stays `"margin"`, so nothing changes unless asked for. (#120)
+
+### Changed
+- `lever_method` passes `baseline` to the detector only when it is given. Left out, each detector keeps its own default, which gives the same results as before for all of them; `baseline="adjacent"` given explicitly now reaches the `derivative` detector too. (#120)
 
 ## [v0.8.0] - 2026-12-06
 

@@ -125,6 +125,17 @@ Detectors
    both shipped runs and the synthetic curve, and is the one to compare
    against.
 
+   It takes the slope of each baseline as constant, the median over the
+   ``margin`` window. When that slope drifts on its way to the
+   transformation, the start comes out early: 40-95 K on a synthetic run
+   whose slope goes from 0.41 to 0.30·10⁻³ K⁻¹. ``baseline="adjacent"``
+   measures the slope on the straight stretch right next to the
+   transformation instead (see Baselines_, below) and lands within 5 K on
+   the same run. On the Zry-4 runs, whose slopes undulate rather than drift,
+   the two agree within 7 K at any margin. The exception is a transformation with a very
+   gradual start, whose foot can pass for baseline: there ``"adjacent"``
+   put the start about 7 K late.
+
 ``offset_method``
    The offset method of the dilatometry literature: the transformation
    starts where ``offset_fraction`` of it has happened (1 % by default) and
@@ -235,7 +246,8 @@ What they give on the same three runs:
 Detector                       Synthetic         Zry-4 heating     Zry-4 cooling
                                (705-795)         (foot at 839-936) (938-757)
 ============================== ================= ================= =================
-``derivative``                 706-794           839-936           938-757
+``derivative``                 706-794           836-939           938-757
+``derivative``, adjacent       706-794           840-938           940-757
 ``offset_method``              704-796           848-934           932-768
 ``offset`` (deprecated)        721-779           739-923           921-783
 ``second_derivative``          735-765           878-926           931-837
@@ -252,7 +264,8 @@ Baselines
 
 The detectors that fit straight baselines (``double_tangent``,
 ``offset_method``) and the ``lever`` method take ``baseline=``, which says
-where those lines are fitted:
+where those lines are fitted. ``derivative`` takes it too, for the slope it measures
+the departure from; its default is ``"margin"``.
 
 ``"margin"``
    The fixed window of ``margin`` at each end of the run: what
@@ -263,7 +276,8 @@ where those lines are fitted:
    :func:`adjacent_segment_masks`: the curve is split into straight segments
    by penalised least squares, and on each side of the steepest point the
    nearest segment whose slope looks like thermal expansion is taken. The
-   default for all three since 0.8.0.
+   default for ``double_tangent``, ``offset_method`` and ``lever`` since
+   0.8.0.
 
 The two differ when a baseline is not one straight line from the end of the
 run to the transformation. The Zry-4 heating run changes slope near 710 °C
@@ -277,8 +291,8 @@ slow tail of the transformation.
    analyze_dilatometry_curve(temperature, strain, method="lever",
                              detection="offset_method")
 
-``lever`` hands its ``baseline`` to the detector when the detector fits lines
-of its own, so both read the same baselines. Note that ``lever`` sets the
+A ``baseline`` given to ``lever`` goes to the detector too, when the detector
+takes one, so both read the same baselines. Note that ``lever`` sets the
 fraction to 0 before the start and to 1 after the end: with the limits of
 ``double_tangent``, which sit inside the transformation, that clips the S;
 with those of ``offset_method`` the clipping is at most the offset fraction.
