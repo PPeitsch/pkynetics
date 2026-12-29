@@ -1,96 +1,59 @@
 Troubleshooting
 ===============
 
-This guide addresses common issues you might encounter when using Pkynetics and provides solutions.
+``ModuleNotFoundError: No module named 'pkynetics'``
+----------------------------------------------------
 
-Installation Issues
--------------------
+The library is installed in another Python environment. Activate the one you use and
+install it with that same interpreter::
 
-ImportError: No module named pkynetics
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-* **Issue**: After installation, Python cannot find the Pkynetics module.
-* **Solution**: Ensure Pkynetics is installed in the correct Python environment. Try reinstalling:
+    python -m pip install pkynetics
 
-  .. code-block:: bash
+The importer does not recognize the file
+----------------------------------------
 
-     pip install --upgrade --force-reinstall pkynetics
+The manufacturer is detected from the file. If the detection fails, pass
+``manufacturer=`` with ``"TA"``, ``"Mettler"``, ``"Netzsch"`` or ``"Setaram"``. For any
+other format, use :class:`~pkynetics.data_import.CustomImporter`.
 
-* **Tip**: If using a virtual environment, make sure it's activated before installing and using Pkynetics.
+An activation energy that makes no sense
+----------------------------------------
 
-Data Import Problems
---------------------
+Check the units first. The kinetic methods take temperatures in **kelvin**, and the
+importers return them in **°C**:
 
-FileNotFoundError
-^^^^^^^^^^^^^^^^^
-* **Issue**: The specified data file cannot be found.
-* **Solution**: Check the file path and ensure it's correct. Use absolute paths if unsure about the working directory.
+.. code-block:: python
 
-ValueError: Unsupported manufacturer
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-* **Issue**: The manufacturer specified in `tga_importer` or `dsc_importer` is not recognized.
-* **Solution**: Use one of the supported manufacturers: 'auto', 'TA', 'Mettler', 'Netzsch', or 'Setaram'.
-* **Tip**: Try using 'auto' for automatic detection if unsure about the manufacturer.
+   temperature = data["temperature"] + 273.15
 
-Analysis Errors
----------------
+Heating rates go in K/min, and the conversion runs from 0 to 1.
 
-ValueError in Kinetic Analysis Methods
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-* **Issue**: Errors like "invalid value encountered in log" during analysis.
-* **Solution**: Check your input data for zero or negative values. Preprocess your data to handle these cases:
+``Alpha values must be between 0 and 1 (exclusive)``
+----------------------------------------------------
 
-  .. code-block:: python
+Some methods take the logarithm of the conversion, which does not exist at exactly 0
+or 1. Drop those points:
 
-     import numpy as np
-     data = np.clip(data, 1e-10, None)  # Replace zeros/negatives with a small positive value
+.. code-block:: python
 
-RuntimeWarning: invalid value encountered in true_divide
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-* **Issue**: Division by zero in calculations.
-* **Solution**: Ensure your temperature data is in Kelvin and conversion data is between 0 and 1. Preprocess your data:
+   inside = (alpha > 0.001) & (alpha < 0.999)
+   temperature, alpha = temperature[inside], alpha[inside]
 
-  .. code-block:: python
+A DSC enthalpy comes out as ``NaN``
+-----------------------------------
 
-     temperature_k = temperature_c + 273.15  # Convert to Kelvin if necessary
-     alpha = np.clip(alpha, 0.001, 0.999)  # Avoid exact 0 or 1 values
+:class:`~pkynetics.technique_analysis.dsc.DSCExperiment` needs ``mass`` and
+``heating_rate`` to give it in J/g.
 
-Visualization Problems
-----------------------
+The example data does not download
+----------------------------------
 
-RuntimeError: PNG support not available
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-* **Issue**: Unable to save plots as PNG files.
-* **Solution**: Ensure you have a backend that supports PNG. Install pillow:
+It comes from GitHub the first time it is used. On a machine without network, see
+:doc:`example_data`.
 
-  .. code-block:: bash
+Something else
+--------------
 
-     pip install pillow
-
-Performance Issues
-------------------
-
-Slow Performance with Large Datasets
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-* **Issue**: Analysis is taking too long with large datasets.
-* **Solution**: Consider downsampling your data or using more efficient data structures:
-
-  .. code-block:: python
-
-     # Downsample large datasets
-     from scipy import signal
-     downsampled_temp = signal.resample(temperature, len(temperature)//10)
-     downsampled_alpha = signal.resample(alpha, len(alpha)//10)
-
-Reporting Issues
-----------------
-
-If you encounter a bug or issue not covered here:
-
-1. Check the `Pkynetics GitHub Issues <https://github.com/your_username/pkynetics/issues>`_ to see if it's a known problem.
-2. If not, create a new issue with:
-   - A minimal code example that reproduces the problem
-   - The full error traceback
-   - Your Pkynetics version (``print(pkynetics.__version__)``)
-   - Your Python version (``python --version``)
-
-For feature requests or general questions, consider starting a discussion in the GitHub Discussions section.
+Look for it in the `open issues <https://github.com/PPeitsch/pkynetics/issues>`_, or open
+one with a short example that reproduces it, the full error and the versions of
+pkynetics (``pkynetics.__version__``) and Python.
