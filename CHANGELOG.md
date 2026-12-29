@@ -10,9 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Documentation pages for JMAK, synthetic data and the dilatometry importer, and the API reference on the pages that only had a hand-written copy of it. The front page shows a real analysis and links to each task.
+- `CITATION.cff`, so GitHub offers the reference under "Cite this repository". A test keeps its version, and the one in the README, equal to the released one.
 - A test that runs every Python example of the documentation and the README.
 
 ### Changed
+- README: it opens with an example and its plot, before the list of features.
 - The documentation uses the Furo theme. Building it needs Sphinx 7 or later.
 
 ### Fixed

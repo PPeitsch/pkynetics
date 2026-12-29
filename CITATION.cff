@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: If you use Pkynetics in your research, please cite it as below.
+type: software
+title: "Pkynetics: A Python Library for Thermal Analysis Kinetic Methods"
+abstract: >-
+  Python library for thermal analysis: import of DSC, TGA and dilatometry data,
+  transformation temperatures, enthalpies and heat capacities, and kinetic analysis by
+  model-free and model-fitting methods.
+authors:
+  - family-names: Peitsch
+    given-names: Pablo
+version: 0.8.0
+date-released: 2026-12-06
+license: MIT
+repository-code: https://github.com/PPeitsch/pkynetics
+url: https://pkynetics.readthedocs.io/
+keywords:
+  - thermal analysis
+  - kinetics
+  - differential scanning calorimetry
+  - thermogravimetry
+  - dilatometry
+  - activation energy
