@@ -117,7 +117,7 @@ def jmak_half_time(k: float, n: float) -> float:
 
     This function computes the time at which the transformed fraction reaches 0.5 (50%)
     according to the JMAK equation. It is derived from solving the equation:
-    0.5 = 1 - exp(-(k * t)^n) for t.
+    0.5 = 1 - exp(-(k * t)^n) for t, which gives t = ln(2)^(1/n) / k.
 
     Args:
         k (float): JMAK rate constant, related to the overall transformation rate.
@@ -132,7 +132,7 @@ def jmak_half_time(k: float, n: float) -> float:
         for the rate constant k. Ensure that k and n are obtained from the same
         JMAK analysis for meaningful results.
     """
-    result: float = (np.log(2) / k) ** (1 / n)
+    result: float = np.log(2) ** (1 / n) / k
     return result
 
 
