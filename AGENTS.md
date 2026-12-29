@@ -128,8 +128,7 @@ the loop.
 ## Release
 
 1. Tests green locally.
-2. Bump `src/pkynetics/__about__.py` **and** `docs/conf.py` — the version is not yet
-   centralised, so they drift unless updated together.
+2. Bump `src/pkynetics/__about__.py`; `docs/conf.py` reads it from there.
 3. `CHANGELOG.md` with the release date.
 4. `release: version X.Y.Z`, then `git tag vX.Y.Z && git push origin vX.Y.Z`.
 5. CI publishes to PyPI from the distributions the Package job tested.

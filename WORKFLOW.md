@@ -173,12 +173,9 @@ Use the PR template provided. Ensure:
    __version__ = "X.Y.Z"
    ```
 
-2. Update version in `docs/conf.py`:
-   ```python
-   release = "X.Y.Z"
-   ```
+   `docs/conf.py` reads it from there.
 
-3. Update `CHANGELOG.md`:
+2. Update `CHANGELOG.md`:
    ```markdown
    ## [vX.Y.Z] - YYYY-MM-DD
 

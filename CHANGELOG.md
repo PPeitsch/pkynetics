@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The documentation on Read the Docs had stopped at 0.3.4: its builds ran on Python 3.8, which the library and the docs requirements no longer support. They run on Python 3.12 with the package installed, and the version shown comes from the package.
+
 
 ## [v0.8.0] - 2026-12-06
 
