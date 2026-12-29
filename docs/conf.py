@@ -1,9 +1,16 @@
 # Configuration file for the Sphinx documentation builder.
 
+import re
+from pathlib import Path
+
+_about = Path(__file__).parent.parent / "src" / "pkynetics" / "__about__.py"
+
 project = "Pkynetics"
 copyright = "2024, Pablo Peitsch"
 author = "Pablo Peitsch"
-release = "0.8.0"
+# Read from the package, so the docs cannot announce another version
+release = re.search(r'__version__ = "(.+?)"', _about.read_text())[1]
+version = release
 
 extensions = [
     "sphinx.ext.autodoc",
