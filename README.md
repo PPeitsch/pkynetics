@@ -8,7 +8,46 @@
 [![License](https://img.shields.io/pypi/l/pkynetics.svg)](https://github.com/PPeitsch/pkynetics/blob/main/LICENSE)
 [![Contributor Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa.svg)](.github/CODE_OF_CONDUCT.md)
 
-A Python library for thermal analysis kinetic methods, providing tools for data preprocessing, kinetic analysis, and result visualization.
+A Python library for thermal analysis. It reads the exports of DSC, TGA and dilatometry
+instruments, finds transformation temperatures, enthalpies and heat capacities, and
+calculates activation energies and the other kinetic parameters.
+
+```bash
+pip install pkynetics
+```
+
+```python
+from pkynetics.data import load_dilatometry_heating
+from pkynetics.technique_analysis import DilatometryAnalyzer
+
+data = load_dilatometry_heating()  # Zircaloy-4 heating run, fetched on first use
+
+result = DilatometryAnalyzer().analyze(
+    data["temperature"], data["relative_change"], method="lever"
+)
+print(f"{result['start_temperature']:.0f} to {result['end_temperature']:.0f} °C")
+# 836 to 939 °C
+```
+
+![Zircaloy-4 heating run with its two baselines, the start and end of the transformation, and the transformed fraction](https://raw.githubusercontent.com/PPeitsch/pkynetics/main/docs/_static/dilatometry_zry4.png)
+
+An activation energy, from runs at several heating rates:
+
+```python
+import numpy as np
+from pkynetics.model_free_methods import kas_method
+from pkynetics.synthetic_data import generate_basic_kinetic_data
+
+heating_rates = [5.0, 10.0, 20.0]  # K/min
+temperatures, conversions = generate_basic_kinetic_data(
+    e_a=120_000, a=1e10, heating_rates=np.array(heating_rates), t_range=(350, 700)
+)
+e_a, a, alpha, r_squared = kas_method(temperatures, conversions, heating_rates)
+print(f"{np.mean(e_a) / 1000:.1f} kJ/mol")  # 119.6, for a true 120
+```
+
+More in the [documentation](https://pkynetics.readthedocs.io/), with the theory, the
+units and an example of each method.
 
 ## Features
 
@@ -52,13 +91,7 @@ A Python library for thermal analysis kinetic methods, providing tools for data 
 
 ## Installation
 
-Pkynetics requires Python 3.10 or later. Install using pip:
-
-```bash
-pip install pkynetics
-```
-
-For development installation:
+Pkynetics requires Python 3.10 or later. To work on the library itself:
 
 ```bash
 git clone https://github.com/PPeitsch/pkynetics.git
@@ -67,20 +100,6 @@ pip install -e .[dev]
 ```
 
 For detailed installation instructions and requirements, see our [Installation Guide](https://pkynetics.readthedocs.io/en/latest/installation.html).
-
-## Quick start
-
-```python
-from pkynetics.data import load_dilatometry_heating
-from pkynetics.technique_analysis import DilatometryAnalyzer
-
-data = load_dilatometry_heating()  # Zircaloy-4 heating run, fetched on first use
-
-result = DilatometryAnalyzer().analyze(
-    data["temperature"], data["relative_change"], method="lever"
-)
-print(result["start_temperature"], result["end_temperature"])
-```
 
 ## Example data
 
@@ -119,14 +138,15 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## Citing Pkynetics
 
-If you use Pkynetics in your research, please cite it as:
+If you use Pkynetics in your research, please cite it. GitHub gives the reference in APA
+and BibTeX under "Cite this repository", from [CITATION.cff](https://github.com/PPeitsch/pkynetics/blob/main/CITATION.cff):
 
 ```bibtex
 @software{pkynetics,
-  author = {Pablo Peitsch},
+  author = {Peitsch, Pablo},
   title = {Pkynetics: A Python Library for Thermal Analysis Kinetic Methods},
   year = {2026},
-  version = {0.7.0},
-  publisher = {GitHub},
+  version = {0.8.0},
   url = {https://github.com/PPeitsch/pkynetics}
 }
+```
