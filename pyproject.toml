@@ -51,8 +51,9 @@ dev = [
     "isort~=9.0.0",
     "mypy~=2.3.0",
     "pre-commit>=4.0,<5",
-    "sphinx>=4.0.0,<6.0.0",
-    "myst-parser>=1.0.0,<4",
+    "sphinx>=7.0,<9",
+    "furo>=2024.1.29",
+    "myst-parser>=2.0,<5",
     "pandas-stubs>=2.0.0,<4",
     # Reads validation.yaml in tests/test_validation_registry.py
     "pyyaml>=6.0,<7",

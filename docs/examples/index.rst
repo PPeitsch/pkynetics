@@ -3,7 +3,8 @@ Examples
 
 The repository ships runnable examples under `examples/
 <https://github.com/PPeitsch/pkynetics/tree/main/examples>`_, each one a
-self-contained script that resolves the bundled sample data by itself:
+self-contained script. The example data is downloaded the first time it is used
+(see :doc:`../example_data`):
 
 .. code-block:: bash
 

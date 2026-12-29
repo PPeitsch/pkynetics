@@ -1,18 +1,10 @@
 Freeman-Carroll Method
 ======================
 
-.. py:function:: freeman_carroll_method(temperature: np.ndarray, alpha: np.ndarray, time: np.ndarray) -> Tuple[float, float, float, np.ndarray, np.ndarray, np.ndarray, np.ndarray]
+.. currentmodule:: pkynetics.model_fitting_methods
 
-   Perform Freeman-Carroll analysis to determine kinetic parameters for non-isothermal decomposition reactions.
-
-   :param temperature: Temperature data in Kelvin.
-   :type temperature: np.ndarray
-   :param alpha: Conversion data.
-   :type alpha: np.ndarray
-   :param time: Time data in minutes.
-   :type time: np.ndarray
-   :return: Tuple containing activation energy (E_a in J/mol), reaction order (n), R-squared value, and arrays for plotting (x, y, x_filtered, y_filtered).
-   :rtype: Tuple[float, float, float, np.ndarray, np.ndarray, np.ndarray, np.ndarray]
+A differential method for a single heating rate. It gives the activation energy
+and the reaction order together, without assuming the order beforehand.
 
 Theory
 ------
@@ -31,64 +23,44 @@ where:
    - n is the reaction order
    - R is the gas constant
 
-Usage Example
--------------
+Usage
+-----
 
 .. code-block:: python
 
-   import numpy as np
    from pkynetics.model_fitting_methods import freeman_carroll_method
    from pkynetics.result_visualization import plot_freeman_carroll
+   from pkynetics.synthetic_data import generate_freeman_carroll_data
 
-   # Generate sample data
-   time = np.linspace(0, 100, 1000)
-   temperature = 300 + 5 * time
-   alpha = 1 - np.exp(-0.01 * time)
+   # Temperature in K, conversion, and time in min
+   temperature, alpha, time = generate_freeman_carroll_data(
+       e_a=120_000, a=1e10, heating_rate=10.0, t_range=(350, 700), n=1.5
+   )
 
-   # Perform Freeman-Carroll analysis
-   e_a, n, r_squared, x, y, x_filtered, y_filtered = freeman_carroll_method(temperature, alpha, time)
+   e_a, n, r_squared, x, y, x_fit, y_fit = freeman_carroll_method(
+       temperature, alpha, time
+   )
+   print(f"E_a = {e_a / 1000:.1f} kJ/mol, n = {n:.2f}")
 
-   print(f"Activation energy (E_a): {e_a/1000:.2f} kJ/mol")
-   print(f"Reaction order (n): {n:.2f}")
-   print(f"R-squared: {r_squared:.4f}")
-
-   # Visualize results
-   plot_freeman_carroll(x, y, x_filtered, y_filtered, e_a, n, r_squared)
-
-Parameters
-----------
-
-- **temperature** (np.ndarray): Temperature data in Kelvin. Must be in ascending order.
-- **alpha** (np.ndarray): Conversion data. Must be between 0 and 1.
-- **time** (np.ndarray): Time data in minutes. Must be in ascending order.
-
-Returns
--------
-
-A tuple containing:
-   1. **e_a** (float): Activation energy in J/mol.
-   2. **n** (float): Reaction order.
-   3. **r_squared** (float): Coefficient of determination (R^2) of the fit.
-   4. **x** (np.ndarray): x-values for plotting (Δ(1/T) / Δln(1-α)).
-   5. **y** (np.ndarray): y-values for plotting (Δln(dα/dt) / Δln(1-α)).
-   6. **x_filtered** (np.ndarray): Filtered x-values used for linear regression.
-   7. **y_filtered** (np.ndarray): Filtered y-values used for linear regression.
-
-Raises
-------
-
-- **ValueError**: If input arrays have different lengths or contain invalid values.
+   plot_freeman_carroll(x, y, x_fit, y_fit, e_a, n, r_squared)
 
 Notes
 -----
 
-- The method uses smoothed and differentiated data to improve accuracy.
-- The analysis focuses on the most relevant part of the reaction, typically between 20% to 80% conversion.
-- Outliers are removed using the Interquartile Range (IQR) method to improve the fit.
-- Use the returned x, y, x_filtered, and y_filtered arrays with the `plot_freeman_carroll` function for visualization.
+- The method works on differences of a derivative, so it is sensitive to noise.
+  The data is smoothed before differentiating, and outliers are removed with the
+  interquartile range.
+- The fit uses the points between 20 % and 80 % conversion.
+
+API
+---
+
+.. autofunction:: freeman_carroll_method
+
+.. autofunction:: freeman_carroll_equation
 
 See Also
 --------
 
-- :func:`coats_redfern_method`: For solid-state reaction kinetics
-- :func:`plot_freeman_carroll`: For visualizing Freeman-Carroll analysis results
+- :doc:`coats_redfern`: An integral method, less sensitive to noise
+- :func:`~pkynetics.result_visualization.plot_freeman_carroll`: The plot of the fit

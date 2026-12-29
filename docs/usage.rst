@@ -1,62 +1,84 @@
 Usage
 =====
 
-This page provides an overview of how to use the Pkynetics library for thermal analysis kinetic methods, focusing on the latest implemented features.
+A tour of the library: from a file to a transformation temperature, and from several
+runs to an activation energy. The data is part of the :doc:`example data <example_data>`
+or generated on the spot, so everything here runs as it is.
 
-Data Import
------------
+Units
+-----
 
-Pkynetics provides importers for TGA and DSC data from various manufacturers:
+- The importers return what the export has: temperatures in **°C**.
+- DSC and the kinetic methods take **kelvin**. Dilatometry takes **°C**.
+- Heating rates go in **K/min**; activation energies come out in **J/mol**.
 
-.. code-block:: python
-
-    from pkynetics.data_import import tga_importer, dsc_importer
-
-    # Import TGA data
-    tga_data = tga_importer('path/to/tga_data.csv', manufacturer='auto')
-
-    # Import DSC data
-    dsc_data = dsc_importer('path/to/dsc_data.csv', manufacturer='auto')
-
-The ``manufacturer`` parameter can be set to 'auto', 'TA', 'Mettler', 'Netzsch', or 'Setaram'.
-
-Model Fitting Methods
----------------------
-
-Pkynetics implements several model fitting methods with improved data handling:
-
-Coats-Redfern Method
-^^^^^^^^^^^^^^^^^^^^
-
-For kinetic analysis:
+Read a run
+----------
 
 .. code-block:: python
 
-    from pkynetics.model_fitting_methods import coats_redfern_method
-    from pkynetics.result_visualization import plot_coats_redfern
+   from pkynetics.data import fetch
+   from pkynetics.data_import import dsc_importer
 
-    e_a, a, r_squared, x, y, x_fit, y_fit = coats_redfern_method(temperature, alpha, heating_rate, n=1)
-    plot_coats_redfern(x, y, x_fit, y_fit, e_a, a, r_squared)
+   data = dsc_importer(fetch("dsc_tainstruments_eicosane.txt"))
+   temperature = data["temperature"] + 273.15  # degC -> K
 
-    print(f"Activation energy (E_a): {e_a/1000:.2f} kJ/mol")
-    print(f"Pre-exponential factor (A): {a:.2e} min^-1")
-    print(f"R-squared: {r_squared:.4f}")
+See :doc:`modules/data_import/index` for the other techniques and formats.
 
-Result Visualization
---------------------
+Analyze a curve
+---------------
 
-Pkynetics now offers enhanced visualization capabilities:
+The melting of eicosane by DSC: peak temperature and enthalpy.
 
 .. code-block:: python
 
-    from pkynetics.result_visualization import (
-        plot_arrhenius,
-        plot_conversion_vs_temperature,
-        plot_derivative_thermogravimetry,
-        plot_activation_energy_vs_conversion
-    )
+   from pkynetics.technique_analysis.dsc import (
+       DSCAnalyzer,
+       DSCExperiment,
+       ThermalEventDetector,
+   )
 
-    # Example: Plot conversion vs temperature
-    plot_conversion_vs_temperature([temperature1, temperature2], [alpha1, alpha2], [heating_rate1, heating_rate2])
+   experiment = DSCExperiment(
+       temperature=temperature,       # K
+       heat_flow=data["heat_flow"],   # mW
+       time=data["time"] * 60,        # min -> s
+       mass=9.0,                      # mg
+       heating_rate=10.0,             # K/min
+   )
+   analyzer = DSCAnalyzer(experiment, event_detector=ThermalEventDetector(exo_up=True))
+   results = analyzer.analyze(baseline_method="polynomial", degree=2)
 
-For more detailed usage instructions and examples of other methods, please refer to the API documentation and the Examples section.
+   for peak in results["peaks"]:
+       print(f"{peak.peak_temperature - 273.15:.1f} degC, {peak.enthalpy:.1f} J/g")
+
+See :doc:`modules/technique_analysis/dsc` and :doc:`modules/technique_analysis/dilatometry`.
+
+Calculate an activation energy
+------------------------------
+
+With runs at three or more heating rates, the model-free methods give it at each
+conversion:
+
+.. code-block:: python
+
+   import numpy as np
+   from pkynetics.model_free_methods import kas_method
+   from pkynetics.result_visualization import plot_activation_energy_vs_conversion
+   from pkynetics.synthetic_data import generate_basic_kinetic_data
+
+   heating_rates = [5.0, 10.0, 20.0]
+   temperatures, conversions = generate_basic_kinetic_data(
+       e_a=120_000, a=1e10, heating_rates=np.array(heating_rates), t_range=(350, 700)
+   )
+
+   e_a, a, alpha, r_squared = kas_method(temperatures, conversions, heating_rates)
+   print(f"{np.mean(e_a) / 1000:.1f} kJ/mol")   # 119.6, for a true 120
+
+   plot_activation_energy_vs_conversion([alpha], [e_a], ["KAS"])
+
+With your own runs, the conversion comes from
+:func:`~pkynetics.data_preprocessing.calculate_tga_transformed_fraction` or
+:func:`~pkynetics.data_preprocessing.calculate_dsc_transformed_fraction`.
+
+With a single heating rate, or to fit a reaction model, see
+:doc:`modules/model_fitting_methods/index`.

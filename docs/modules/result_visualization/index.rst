@@ -49,8 +49,14 @@ Usage Example
 
 .. code-block:: python
 
+   from pkynetics.data import load_dilatometry_heating
+   from pkynetics.data_preprocessing import smooth_data
    from pkynetics.result_visualization import plot_dilatometry_analysis
    from pkynetics.technique_analysis.dilatometry import analyze_dilatometry_curve
+
+   data = load_dilatometry_heating()
+   temperature, strain = data["temperature"], data["relative_change"]
+   smooth_strain = smooth_data(strain)
 
    results = analyze_dilatometry_curve(temperature, strain, method="lever")
    fig = plot_dilatometry_analysis(

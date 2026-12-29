@@ -1,82 +1,50 @@
 DSC Importer
 ============
 
-.. py:function:: dsc_importer(file_path: str, manufacturer: str = "auto") -> Dict[str, np.ndarray]
+.. currentmodule:: pkynetics.data_import
 
-   Import Differential Scanning Calorimetry (DSC) data from common file formats.
+Reads the differential scanning calorimetry exports of TA Instruments, Mettler Toledo, Netzsch and
+Setaram into the same dictionary of arrays.
 
-   :param file_path: Path to the DSC data file.
-   :type file_path: str
-   :param manufacturer: Instrument manufacturer. Options: "auto", "TA", "Mettler", "Netzsch", "Setaram". Default is "auto" for automatic detection.
-   :type manufacturer: str
-   :return: Dictionary containing temperature, time, heat_flow, and heat_capacity data.
-   :rtype: Dict[str, np.ndarray]
-
-Functionality
--------------
-
-This function imports DSC data from various manufacturer formats, providing a consistent output structure regardless of the input format. It supports automatic detection of the manufacturer format or allows manual specification.
-
-Supported Manufacturers
------------------------
-
-- TA Instruments
-- Mettler Toledo
-- Netzsch
-- Setaram
-
-Output Dictionary
------------------
-
-The function returns a dictionary with the following keys:
-
-- 'temperature': Temperature data in Kelvin
-- 'time': Time data in minutes
-- 'heat_flow': Heat flow data in mW
-- 'heat_capacity': Heat capacity data in J/(g·K) (if available, otherwise None)
-
-Usage Example
--------------
+Usage
+-----
 
 .. code-block:: python
 
+   from pkynetics.data import fetch
    from pkynetics.data_import import dsc_importer
 
-   # Import DSC data with automatic manufacturer detection
-   dsc_data = dsc_importer("path/to/dsc_data.csv")
+   # A run from the example data; use the path to your own file
+   path = fetch("dsc_tainstruments_eicosane.txt")
+   data = dsc_importer(path)
 
-   # Import DSC data specifying the manufacturer
-   dsc_data = dsc_importer("path/to/dsc_data.csv", manufacturer="TA")
+   temperature = data["temperature"] + 273.15  # degC -> K
+   heat_flow = data["heat_flow"]
+   print(f"{temperature.min():.1f} to {temperature.max():.1f} K")
 
-   # Access the imported data
-   temperature = dsc_data['temperature']
-   time = dsc_data['time']
-   heat_flow = dsc_data['heat_flow']
-   heat_capacity = dsc_data['heat_capacity']
+The manufacturer is detected from the file. Pass ``manufacturer="TA"``, ``"Mettler"``,
+``"Netzsch"`` or ``"Setaram"`` when the detection fails.
 
-   print(f"Number of data points: {len(temperature)}")
-   print(f"Temperature range: {temperature.min():.2f} K to {temperature.max():.2f} K")
-   print(f"Maximum heat flow: {heat_flow.max():.2f} mW")
-   if heat_capacity is not None:
-       print(f"Average heat capacity: {heat_capacity.mean():.2f} J/(g·K)")
-   else:
-       print("Heat capacity data not available")
+Output
+------
 
-Error Handling
---------------
+- ``temperature``: °C
+- ``time``: s for Setaram; min for TA, Mettler and Netzsch
+- ``heat_flow``: mW; mW/mg for Netzsch
+- ``heat_capacity``: ``None`` when the export does not have it
 
-- Raises `ValueError` if the file format is not recognized or supported.
-- Raises `FileNotFoundError` if the specified file does not exist.
+.. important::
 
-Notes
------
+   The values come **in the units of the export**: nothing is converted. Temperature
+   is in **°C**, and the analysis methods take kelvin, so add 273.15 on the way in.
 
-- When using "auto" for manufacturer detection, the function attempts to determine the manufacturer based on the file content. If automatic detection fails, you may need to specify the manufacturer manually.
-- The function automatically converts temperature to Kelvin if the original data is in Celsius.
-- Heat capacity data may not be available for all DSC measurements. In such cases, the 'heat_capacity' key in the output dictionary will be None.
+API
+---
+
+.. autofunction:: dsc_importer
 
 See Also
 --------
 
-- :func:`tga_importer`: For importing Thermogravimetric Analysis (TGA) data
-- :class:`CustomImporter`: For handling custom data formats
+- :doc:`../technique_analysis/dsc`: What to do with the curve
+- :doc:`custom_importer`: For other formats

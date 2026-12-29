@@ -1,5 +1,6 @@
 # Configuration file for the Sphinx documentation builder.
 
+import os
 import re
 from pathlib import Path
 
@@ -24,5 +25,13 @@ extensions = [
 templates_path = ["_templates"]
 exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 
-html_theme = "alabaster"
+html_theme = "furo"
+html_title = f"Pkynetics {release}"
 html_static_path = ["_static"]
+# Set by Read the Docs: tells search engines which copy of a page is the main one
+html_baseurl = os.environ.get("READTHEDOCS_CANONICAL_URL", "")
+html_theme_options = {
+    "source_repository": "https://github.com/PPeitsch/pkynetics/",
+    "source_branch": "main",
+    "source_directory": "docs/",
+}
