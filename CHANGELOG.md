@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The documentation uses the Furo theme. Building it needs Sphinx 7 or later.
 
 ### Fixed
+- `jmak_half_time` returned the half-time of the other JMAK convention, `1 - exp(-k t^n)`, instead of the `1 - exp(-(k t)^n)` that `jmak_equation` and `jmak_method` use. It was only right for n = 1 or k = 1: with k = 0.01 and n = 2 it gave 8.3 instead of 83.3. **Half-times calculated with earlier versions and n other than 1 have to be calculated again.** Reported by @9990422 (#130).
 - The documentation described an `avrami_method` that does not exist (it is `jmak_method`), and said that the DSC and TGA importers convert temperatures to kelvin: they return them in °C, as in the export.
 - The documentation on Read the Docs had stopped at 0.3.4: its builds ran on Python 3.8, which the library and the docs requirements no longer support. They run on Python 3.12 with the package installed, and the version shown comes from the package.
 

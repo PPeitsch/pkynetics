@@ -297,6 +297,10 @@
   target: pkynetics.model_fitting_methods.jmak_method
   status: pending
 
+- id: kinetics.jmak_half_time
+  target: pkynetics.model_fitting_methods.jmak_half_time
+  status: pending
+
 - id: kinetics.modified_jmak
   target: pkynetics.model_fitting_methods.fit_modified_jmak
   status: pending
