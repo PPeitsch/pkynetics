@@ -1,20 +1,10 @@
 Coats-Redfern Method
 ====================
 
-.. py:function:: coats_redfern_method(temperature: np.ndarray, alpha: np.ndarray, heating_rate: float, n: float = 1) -> Tuple[float, float, float, np.ndarray, np.ndarray, np.ndarray, np.ndarray]
+.. currentmodule:: pkynetics.model_fitting_methods
 
-   Perform Coats-Redfern analysis to determine kinetic parameters for solid-state reactions.
-
-   :param temperature: Temperature data in Kelvin.
-   :type temperature: np.ndarray
-   :param alpha: Conversion data.
-   :type alpha: np.ndarray
-   :param heating_rate: Heating rate in K/min.
-   :type heating_rate: float
-   :param n: Reaction order. Default is 1.
-   :type n: float
-   :return: Tuple containing activation energy (E_a in J/mol), pre-exponential factor (A in min^-1), R-squared value, and arrays for plotting (x, y, x_filtered, y_filtered).
-   :rtype: Tuple[float, float, float, np.ndarray, np.ndarray, np.ndarray, np.ndarray]
+An integral method for a single heating rate. It assumes a reaction order and
+reads the activation energy and the pre-exponential factor off a straight line.
 
 Theory
 ------
@@ -33,64 +23,50 @@ where:
    - A is the pre-exponential factor
    - R is the gas constant
 
-Usage Example
--------------
+Usage
+-----
+
+On a synthetic first-order run with a known answer, 120 kJ/mol:
 
 .. code-block:: python
 
    import numpy as np
    from pkynetics.model_fitting_methods import coats_redfern_method
    from pkynetics.result_visualization import plot_coats_redfern
+   from pkynetics.synthetic_data import generate_basic_kinetic_data
 
-   # Generate sample data
-   temperature = np.linspace(300, 800, 500)
-   alpha = 1 - np.exp(-0.01 * (temperature - 300))
-   heating_rate = 10  # K/min
+   # Temperature in K, A in 1/s, heating rate in K/min
+   temperatures, conversions = generate_basic_kinetic_data(
+       e_a=120_000, a=1e10, heating_rates=np.array([10.0]), t_range=(350, 700)
+   )
 
-   # Perform Coats-Redfern analysis
-   e_a, a, r_squared, x, y, x_filtered, y_filtered = coats_redfern_method(temperature, alpha, heating_rate)
+   e_a, a, r_squared, x, y, x_fit, y_fit = coats_redfern_method(
+       temperatures[0], conversions[0], heating_rate=10.0, n=1
+   )
+   print(f"E_a = {e_a / 1000:.1f} kJ/mol")   # 119.7
+   print(f"A   = {a / 60:.1e} 1/s")          # 8.8e+09
 
-   print(f"Activation energy (E_a): {e_a/1000:.2f} kJ/mol")
-   print(f"Pre-exponential factor (A): {a:.2e} min^-1")
-   print(f"R-squared: {r_squared:.4f}")
+   plot_coats_redfern(x, y, x_fit, y_fit, e_a, a, r_squared)
 
-   # Visualize results
-   plot_coats_redfern(x, y, x_filtered, y_filtered, e_a, a, r_squared)
-
-Parameters
-----------
-
-- **temperature** (np.ndarray): Temperature data in Kelvin. Must be in ascending order.
-- **alpha** (np.ndarray): Conversion data. Must be between 0 and 1.
-- **heating_rate** (float): Heating rate in K/min. Must be positive.
-- **n** (float, optional): Reaction order. Default is 1.
-
-Returns
--------
-
-A tuple containing:
-   1. **e_a** (float): Activation energy in J/mol.
-   2. **a** (float): Pre-exponential factor in min^-1.
-   3. **r_squared** (float): Coefficient of determination (R^2) of the fit.
-   4. **x** (np.ndarray): x-values for plotting (1000/T).
-   5. **y** (np.ndarray): y-values for plotting (ln(g(α)/T^2)).
-   6. **x_filtered** (np.ndarray): Filtered x-values used for linear regression.
-   7. **y_filtered** (np.ndarray): Filtered y-values used for linear regression.
-
-Raises
-------
-
-- **ValueError**: If input arrays have different lengths or contain invalid values.
+The method returns :math:`A` in 1/min, hence the division by 60.
 
 Notes
 -----
 
-- The method focuses on the most linear part of the data, typically between 20% to 80% conversion.
-- The function automatically removes any invalid points (NaN or inf) before performing the linear regression.
-- Use the returned x, y, x_filtered, and y_filtered arrays with the `plot_coats_redfern` function for visualization.
+- The fit uses the points between 20 % and 80 % conversion.
+- The reaction order ``n`` is an input, not a result: a wrong one still gives a
+  good-looking line. When the order is unknown, start from a model-free method
+  (:doc:`../model_free_methods/index`).
+
+API
+---
+
+.. autofunction:: coats_redfern_method
+
+.. autofunction:: coats_redfern_equation
 
 See Also
 --------
 
-- :func:`freeman_carroll_method`: For non-isothermal decomposition kinetics
-- :func:`plot_coats_redfern`: For visualizing Coats-Redfern analysis results
+- :doc:`freeman_carroll`: Gives the reaction order as a result
+- :func:`~pkynetics.result_visualization.plot_coats_redfern`: The plot of the fit
