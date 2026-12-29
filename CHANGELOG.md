@@ -8,7 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Documentation pages for JMAK, synthetic data and the dilatometry importer, and the API reference on the pages that only had a hand-written copy of it. The front page shows a real analysis and links to each task.
+- A test that runs every Python example of the documentation and the README.
+
+### Changed
+- The documentation uses the Furo theme. Building it needs Sphinx 7 or later.
+
 ### Fixed
+- The documentation described an `avrami_method` that does not exist (it is `jmak_method`), and said that the DSC and TGA importers convert temperatures to kelvin: they return them in °C, as in the export.
 - The documentation on Read the Docs had stopped at 0.3.4: its builds ran on Python 3.8, which the library and the docs requirements no longer support. They run on Python 3.12 with the package installed, and the version shown comes from the package.
 
 
