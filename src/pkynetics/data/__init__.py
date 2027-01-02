@@ -113,15 +113,23 @@ def load_dilatometry_cooling() -> Dict[str, NDArray[np.float64]]:
 
 
 def load_dsc_setaram(fmt: str = "txt") -> ReturnDict:
-    """Duran glass on a Setaram instrument, simultaneous TG and heat flow.
+    """Duran glass, 34.04 mg, heat flow on a Setaram instrument.
+
+    The TG column of the export holds one constant value, so ``weight`` is not a
+    usable measurement.
 
     Args:
-        fmt: ``"txt"`` for the UTF-16LE instrument export, ``"csv"`` for the same run
-            exported as CSV.
+        fmt: Only ``"txt"``, the UTF-16 instrument export. The ``"csv"`` run was
+            damaged by a spreadsheet and is no longer available.
+
+    Raises:
+        ValueError: If ``fmt`` is not ``"txt"``.
     """
-    if fmt not in ("txt", "csv"):
-        raise ValueError(f"fmt must be 'txt' or 'csv', not {fmt!r}")
-    return dsc_importer(fetch(f"dsc_setaram_duran.{fmt}"), manufacturer="Setaram")
+    if fmt != "txt":
+        raise ValueError(
+            f"fmt must be 'txt', not {fmt!r}: the CSV run was damaged and was removed"
+        )
+    return dsc_importer(fetch("dsc_setaram_duran.txt"), manufacturer="Setaram")
 
 
 def load_dsc_eicosane() -> ReturnDict:
@@ -130,9 +138,10 @@ def load_dsc_eicosane() -> ReturnDict:
 
 
 def load_tga_setaram() -> ReturnDict:
-    """The Duran glass run again, as the TGA importer reads it: with the weight.
+    """The file of ``load_dsc_setaram``, read with the TGA importer.
 
-    Glass loses no weight in this range, so the signal is flat.
+    It shows the format, not a mass loss: the TG column holds one constant value, the
+    same as in the other Setaram example runs, so it is not a usable measurement.
     """
     return tga_importer(fetch("dsc_setaram_duran.txt"), manufacturer="Setaram")
 
