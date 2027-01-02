@@ -37,7 +37,7 @@ def test_an_unknown_name_is_rejected_without_touching_the_network():
 
 def test_a_local_directory_is_used_instead_of_downloading(tmp_path, monkeypatch):
     """PKYNETICS_DATA_DIR points pooch at files already on disk."""
-    name = "tga_setaram_duran.csv"
+    name = "dilatometry_zry4_heating.asc"
     contents = b"Time (s);TG (mg)\n0;1,0\n"
     checksum = hashlib.sha256(contents).hexdigest()
 
@@ -58,7 +58,7 @@ def test_a_corrupt_cached_file_is_not_returned(tmp_path, monkeypatch):
     """The hash is what makes the cache safe: a cached file that does not match it
     is re-downloaded rather than handed back. The download is stubbed out, so what
     this asserts is that fetch reaches for it instead of trusting the bad file."""
-    name = "tga_setaram_duran.csv"
+    name = "dilatometry_zry4_heating.asc"
     local = tmp_path / "data" / DATA_VERSION
     local.mkdir(parents=True)
     (local / name).write_bytes(b"not the real file")

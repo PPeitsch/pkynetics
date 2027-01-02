@@ -8,7 +8,7 @@ from pkynetics.data_import import dilatometry_importer, dsc_importer, tga_import
 
 def tga_import_example():
     """Example of using tga_importer function."""
-    tga_file_path = fetch("tga_setaram_duran.csv")
+    tga_file_path = fetch("dsc_setaram_duran.txt")  # simultaneous DSC-TGA
     try:
         tga_data = tga_importer(file_path=tga_file_path, manufacturer="Setaram")
         print("TGA data imported successfully.")

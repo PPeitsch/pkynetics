@@ -44,15 +44,6 @@ from pkynetics.data import fetch
 shutil.copy(fetch("dsc_tainstruments_eicosane.txt"), "sample.txt")
 """,
     "modules/technique_analysis/index.rst": RUN,
-    "modules/data_import/tga_importer.rst": """
-from pathlib import Path
-Path("run.txt").write_text(
-    "METTLER TOLEDO\\nrun\\n"
-    "Temperature [°C]\\tTime [min]\\tWeight [mg]\\tWeight [%]\\n"
-    "25.0\\t0.0\\t10.0\\t100.0\\n35.0\\t1.0\\t9.5\\t95.0\\n",
-    encoding="iso-8859-1",
-)
-""",
     "troubleshooting.rst": RUN
     + """
 import numpy as np
