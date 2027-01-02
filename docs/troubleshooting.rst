@@ -14,7 +14,7 @@ The importer does not recognize the file
 
 The manufacturer is detected from the file. If the detection fails, pass
 ``manufacturer=`` with ``"TA"``, ``"Mettler"``, ``"Netzsch"`` or ``"Setaram"``. For any
-other format, use :class:`~pkynetics.data_import.CustomImporter`.
+other format, use :func:`~pkynetics.data_import.generic_txt_importer`.
 
 An activation energy that makes no sense
 ----------------------------------------
