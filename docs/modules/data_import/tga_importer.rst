@@ -14,7 +14,7 @@ Usage
    from pkynetics.data import fetch
    from pkynetics.data_import import tga_importer
 
-   # A simultaneous DSC-TGA run from the example data; use the path to your own file
+   # An example file with a TG column (constant in this run); use your own file
    data = tga_importer(fetch("dsc_setaram_duran.txt"))
 
    temperature = data["temperature"] + 273.15  # degC -> K

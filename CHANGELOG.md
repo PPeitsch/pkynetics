@@ -17,14 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The documentation uses the Furo theme. Building it needs Sphinx 7 or later.
 
 ### Removed
-- `dsc_setaram_duran.csv` and `tga_setaram_duran.csv` from the example data. Both were damaged and could not be read; `dsc_setaram_duran.txt` has the whole run.
+- `dsc_setaram_duran.csv` and `tga_setaram_duran.csv` from the example data. A spreadsheet had damaged their numbers and they could not be read. `load_dsc_setaram("csv")` raises `ValueError`.
 
 ### Fixed
 - `CustomImporter.detect_delimiter` and `suggest_column_names` read UTF-16 files, the encoding of many instrument exports.
 - `tga_importer` reads the Setaram text exports. Before, every field came back as `None`, without an error (#135).
 - A Setaram file with no known column, or with a column that holds no valid number, raises `ValueError` in both importers. Before, the import returned `None` or `NaN`.
 - `dsc_importer` returns the `heat_capacity` key for Setaram files too, as `None`. Reading it raised `KeyError`.
-- `load_tga_setaram` returned a run full of `NaN`: its file had been damaged by a spreadsheet. It reads the same run from the original export.
+- `load_tga_setaram` returned a run full of `NaN`: its file had been damaged by a spreadsheet. It reads `dsc_setaram_duran.txt`, a different run, whose TG column is constant: it shows the format, not a mass loss.
 - The documentation described an `avrami_method` that does not exist (it is `jmak_method`), and said that the DSC and TGA importers convert temperatures to kelvin: they return them in °C, as in the export.
 - The documentation on Read the Docs had stopped at 0.3.4: its builds ran on Python 3.8, which the library and the docs requirements no longer support. They run on Python 3.12 with the package installed, and the version shown comes from the package.
 

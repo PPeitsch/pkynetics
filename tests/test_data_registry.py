@@ -72,3 +72,8 @@ def test_a_corrupt_cached_file_is_not_returned(tmp_path, monkeypatch):
 
     with pytest.raises(RuntimeError, match="download attempted"):
         fetch(name)
+
+
+def test_the_removed_csv_run_is_rejected_with_the_reason():
+    with pytest.raises(ValueError, match="the CSV run was damaged"):
+        data_module.load_dsc_setaram("csv")
