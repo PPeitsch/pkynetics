@@ -7,8 +7,8 @@ import numpy as np
 import pandas as pd
 from pandas.core.arrays import ExtensionArray
 
-from ._encoding import detect_encoding
 from ._manufacturer import detect_manufacturer
+from ._setaram import read_setaram
 
 logger = logging.getLogger(__name__)
 
@@ -28,9 +28,12 @@ def tga_importer(file_path: str, manufacturer: str = "auto") -> ReturnDict:
 
     Returns:
         Dict[str, Optional[np.ndarray]]: Dictionary containing temperature, time, weight, and weight_percent data.
+        Values are returned in the units of the instrument export: temperature in
+        °C; time in s (Setaram) or min (TA, Mettler, Netzsch); weight in mg.
 
     Raises:
-        ValueError: If the file format is not recognized or supported.
+        ValueError: If the file format is not recognized or supported, or if the
+            file holds no valid data.
         FileNotFoundError: If the specified file does not exist.
     """
     logger.info(f"Importing TGA data from {file_path}")
@@ -75,75 +78,22 @@ def import_setaram(file_path: str) -> ReturnDict:
         file_path (str): Path to the Setaram data file.
 
     Returns:
-        Dict[str, Optional[np.ndarray]]: Dictionary containing time, temperature,
-        sample_temperature, weight, and heat_flow (if available) data.
+        Dict[str, Optional[np.ndarray]]: Dictionary containing time (s),
+        temperature (°C), sample_temperature (°C), heat_flow (mW), weight (mg) and
+        weight_percent (relative to the initial weight) data; None for the ones the
+        export does not have.
 
     Raises:
-        ValueError: If the file format is not recognized as a valid Setaram format.
+        ValueError: If the file holds no known column or no valid number.
         FileNotFoundError: If the specified file does not exist.
     """
-    logger.info(f"Importing Setaram data from {file_path}")
-
-    try:
-        encoding = detect_encoding(file_path)
-        logger.info(f"Detected file encoding: {encoding}")
-
-        # Read the file with detected encoding
-        df = pd.read_csv(file_path, sep=";", decimal=",", encoding=encoding, dtype=str)
-
-        # Clean column names
-        df.columns = df.columns.str.strip()
-
-        # Rename columns to match expected format
-        column_mapping = {
-            "Time (s)": "time",
-            "Furnace Temperature (°C)": "temperature",
-            "Sample Temperature (°C)": "sample_temperature",
-            "TG (mg)": "weight",
-            "HeatFlow (mW)": "heat_flow",
-        }
-        df = df.rename(columns=column_mapping)
-
-        # Convert string values to float
-        for col in df.columns:
-            df[col] = pd.to_numeric(
-                df[col].str.replace(",", ".").str.strip(), errors="coerce"
-            )
-
-        # Initialize all fields as None
-        data: ReturnDict = {
-            "time": None,
-            "temperature": None,
-            "sample_temperature": None,
-            "heat_flow": None,
-            "weight": None,
-            "weight_percent": None,
-        }
-
-        # Fill in available data
-        if "time" in df.columns:
-            data["time"] = df["time"].values
-        if "temperature" in df.columns:
-            data["temperature"] = df["temperature"].values
-        if "sample_temperature" in df.columns:
-            data["sample_temperature"] = df["sample_temperature"].values
-        if "heat_flow" in df.columns:
-            data["heat_flow"] = df["heat_flow"].values
-        if "weight" in df.columns:
-            data["weight"] = df["weight"].values
-            # Calculate weight percent if weight is available
-            if data["weight"] is not None:
-                initial_weight = data["weight"][0]
-                data["weight_percent"] = (data["weight"] / initial_weight) * 100
-
-        return data
-
-    except FileNotFoundError:
-        logger.error(f"File not found: {file_path}")
-        raise
-    except Exception as e:
-        logger.error(f"Error reading Setaram file: {str(e)}")
-        raise ValueError(f"Unable to read Setaram file. Error: {str(e)}")
+    data = read_setaram(file_path)
+    data["weight_percent"] = None
+    if data["weight"] is not None:
+        weight = np.asarray(data["weight"], dtype=np.float64)
+        if weight[0] != 0:
+            data["weight_percent"] = weight / weight[0] * 100
+    return data
 
 
 def _import_ta_instruments(file_path: str) -> ReturnDict:
