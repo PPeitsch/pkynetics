@@ -55,12 +55,10 @@ _REGISTRY = pooch.create(
         "dilatometry_zry4_heating.asc": "sha256:d436f146742b8fae880aa8ced0aa7cddd5827f945be5f0e0b1343043e48e689b",
         "dilatometry_zry4_cooling.asc": "sha256:75c0e2ef8c2be93a9526d2d7a138f731f5a5060eb970fb0041308e12a8463394",
         "dsc_setaram_duran.txt": "sha256:e977a59944e8f7835c35fc6ee9831a397bbf543a8a79b0b1f6d828fe4e37693b",
-        "dsc_setaram_duran.csv": "sha256:8befcf8b53fd982a5dd7d570671936baa55a9f35dfd96666539f165a5c262f26",
         "dsc_tainstruments_eicosane.txt": "sha256:6b72c4912a6e770c9a812f1d28c61f13c3671487c72e22f86d6d1340703b9f32",
         "cp_setaram_sapphire.txt": "sha256:0332b8a5207ed13a89967df3fb8c23cc11ba78061cf265536dbd039e990afa59",
         "cp_setaram_zero.txt": "sha256:c069c5198721cc286e1fd1ecfe034f76ee770d541cac38ec06022f75cf95c485",
         "cp_setaram_sample.txt": "sha256:969d5bb76bc7ced0ae1d63d59044c315a5ad589808ef11e0f5763b3b1293f161",
-        "tga_setaram_duran.csv": "sha256:574b54f7c4151b7f863c4572ea1a263a3e18b58b3610a914f9111dbea894b6eb",
     },
     env="PKYNETICS_DATA_DIR",
 )
@@ -132,8 +130,11 @@ def load_dsc_eicosane() -> ReturnDict:
 
 
 def load_tga_setaram() -> ReturnDict:
-    """The Duran glass run again, as a TGA export without the heat-flow column."""
-    return tga_importer(fetch("tga_setaram_duran.csv"), manufacturer="Setaram")
+    """The Duran glass run again, as the TGA importer reads it: with the weight.
+
+    Glass loses no weight in this range, so the signal is flat.
+    """
+    return tga_importer(fetch("dsc_setaram_duran.txt"), manufacturer="Setaram")
 
 
 def load_cp_three_step() -> Dict[str, ReturnDict]:

@@ -75,6 +75,18 @@ class TestCustomImporter(unittest.TestCase):
         )
         self.assertEqual(column_names, ["Time(s)", "Temperature(C)", "Weight(mg)"])
 
+    def test_the_suggestions_read_utf16(self):
+        """The encoding of many instrument exports."""
+        with open(self.custom_file_path, encoding="utf-8") as f:
+            text = f.read()
+        with open(self.custom_file_path, "w", encoding="utf-16") as f:
+            f.write(text)
+        self.assertEqual(CustomImporter.detect_delimiter(self.custom_file_path), ";")
+        self.assertEqual(
+            CustomImporter.suggest_column_names(self.custom_file_path),
+            ["Time(s)", "Temperature(C)", "Weight(mg)"],
+        )
+
     def test_file_not_found(self):
         with self.assertRaises(FileNotFoundError):
             importer = CustomImporter(

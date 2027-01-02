@@ -11,9 +11,11 @@ Usage
 
 .. code-block:: python
 
+   from pkynetics.data import fetch
    from pkynetics.data_import import tga_importer
 
-   data = tga_importer("run.txt")
+   # A simultaneous DSC-TGA run from the example data; use the path to your own file
+   data = tga_importer(fetch("dsc_setaram_duran.txt"))
 
    temperature = data["temperature"] + 273.15  # degC -> K
    weight_percent = data["weight_percent"]
@@ -25,9 +27,12 @@ Output
 ------
 
 - ``temperature``: °C
-- ``time``: in the unit of the export
+- ``time``: s for Setaram; min for TA, Mettler and Netzsch
 - ``weight``: mg
 - ``weight_percent``: relative to the initial weight when the export does not have it
+
+A signal the export does not have is ``None``. A file without any valid data raises
+``ValueError``.
 
 .. important::
 
@@ -44,4 +49,4 @@ See Also
 
 - :func:`~pkynetics.data_preprocessing.calculate_tga_transformed_fraction`: From the
   weight to the conversion the kinetic methods take
-- :doc:`custom_importer`: For other formats
+- :doc:`generic_txt_importer`: For other formats

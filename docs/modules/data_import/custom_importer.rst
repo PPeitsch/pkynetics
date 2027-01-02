@@ -3,8 +3,8 @@ Custom Importer
 
 .. currentmodule:: pkynetics.data_import
 
-For files that the other importers do not cover. It can find out the delimiter and the
-column names on its own.
+Reads a delimited text file from a full description of its format. It is the manual
+alternative to :doc:`generic_txt_importer`, which finds most of it from the file.
 
 Usage
 -----

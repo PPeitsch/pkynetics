@@ -9,6 +9,7 @@ from pandas.core.arrays import ExtensionArray
 
 from ._encoding import detect_encoding
 from ._manufacturer import detect_manufacturer
+from ._setaram import read_setaram
 
 logger = logging.getLogger(__name__)
 
@@ -73,116 +74,23 @@ def dsc_importer(file_path: str, manufacturer: str = "auto") -> ReturnDict:
 def import_setaram(file_path: str) -> ReturnDict:
     """
     Import Setaram DSC or simultaneous DSC-TGA data.
-    Handles both old and new Setaram file formats.
 
     Args:
         file_path (str): Path to the Setaram data file.
 
     Returns:
-        Dict[str, Optional[np.ndarray]]: Dictionary containing time, temperature,
-        sample_temperature, heat_flow, and weight (if available) data.
+        Dict[str, Optional[np.ndarray]]: Dictionary containing time (s),
+        temperature (°C), sample_temperature (°C), heat_flow (mW), and weight (mg)
+        data; None for the ones the export does not have, and for heat_capacity,
+        which Setaram does not export.
+
+    Raises:
+        ValueError: If the file holds no known column or no valid number.
+        FileNotFoundError: If the specified file does not exist.
     """
-    logger.info(f"Importing Setaram data from {file_path}")
-
-    try:
-        encoding = detect_encoding(file_path)
-        header_row = _find_setaram_header_row(file_path, encoding)
-
-        # Try to read file in new format first
-        try:
-            df = pd.read_csv(
-                file_path,
-                sep=";",
-                decimal=",",
-                encoding=encoding,
-                dtype=str,
-                skiprows=header_row,
-            )
-            # Verify if it's really the new format by checking column names
-            if "Time (s)" in df.columns:
-                logger.info("Detected new Setaram format")
-                column_mapping = {
-                    "Time (s)": "time",
-                    "Furnace Temperature (°C)": "temperature",
-                    "Sample Temperature (°C)": "sample_temperature",
-                    "TG (mg)": "weight",
-                    "HeatFlow (mW)": "heat_flow",
-                }
-            else:
-                raise ValueError("Not new format")
-
-        except (pd.errors.ParserError, ValueError):
-            # If new format fails, try old format
-            logger.info("Trying old Setaram format")
-            df = pd.read_csv(
-                file_path,
-                sep=r"\s+",
-                decimal=".",
-                encoding=encoding,
-                dtype=str,
-                skiprows=header_row,
-            )
-            column_mapping = {
-                "Index": "index",
-                "Time": "time",
-                "Furnace": "temperature",
-                "Sample": "sample_temperature",
-                "TG": "weight",
-                "HeatFlow": "heat_flow",
-            }
-
-        # Clean column names and rename
-        df.columns = df.columns.str.strip()
-        df = df.rename(columns=column_mapping)
-
-        # Convert string values to float, handling both decimal separators
-        for col in df.columns:
-            if col in column_mapping.values():
-                df[col] = pd.to_numeric(
-                    df[col].str.replace(",", ".").str.strip(), errors="coerce"
-                )
-
-        # Initialize data dictionary
-        data: ReturnDict = {
-            "time": None,
-            "temperature": None,
-            "sample_temperature": None,
-            "heat_flow": None,
-            "weight": None,
-        }
-
-        # Fill available data
-        for key in data.keys():
-            if key in df.columns:
-                data[key] = df[key].values
-
-        return data
-
-    except FileNotFoundError:
-        logger.error(f"File not found: {file_path}")
-        raise
-    except Exception as e:
-        logger.error(f"Error reading Setaram file: {str(e)}")
-        raise ValueError(f"Unable to read Setaram file. Error: {str(e)}")
-
-
-def _find_setaram_header_row(file_path: str, encoding: str) -> int:
-    """
-    Index of the column header line of a Setaram export.
-
-    The number of header lines before it varies (sample description, TG and
-    heat flow blocks), so it is located by content: the first line starting
-    with "Index" or containing "Time (s)". Returns 0 if not found (plain
-    CSV with the column names in the first line).
-    """
-    with open(file_path, "r", encoding=encoding) as f:
-        for i, line in enumerate(f):
-            stripped = line.strip()
-            if stripped.startswith("Index") or "Time (s)" in stripped:
-                return i
-            if i > 100:
-                break
-    return 0
+    data = read_setaram(file_path)
+    data["heat_capacity"] = None
+    return data
 
 
 def _import_ta_instruments(file_path: str) -> ReturnDict:

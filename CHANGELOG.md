@@ -9,14 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `generic_txt_importer` reads any delimited text export from the names or positions of its columns. It finds the encoding, the separator, the decimal mark and the start of the data (#74).
 - Documentation pages for JMAK, synthetic data and the dilatometry importer, and the API reference on the pages that only had a hand-written copy of it. The front page shows a real analysis and links to each task.
 - A test that runs every Python example of the documentation and the README.
 
 ### Changed
 - The documentation uses the Furo theme. Building it needs Sphinx 7 or later.
 
+### Removed
+- `dsc_setaram_duran.csv` and `tga_setaram_duran.csv` from the example data. Both were damaged and could not be read; `dsc_setaram_duran.txt` has the whole run.
+
 ### Fixed
 - `jmak_half_time` returned the half-time of the other JMAK convention, `1 - exp(-k t^n)`, instead of the `1 - exp(-(k t)^n)` that `jmak_equation` and `jmak_method` use. It was only right for n = 1 or k = 1: with k = 0.01 and n = 2 it gave 8.3 instead of 83.3. **Half-times calculated with earlier versions and n other than 1 have to be calculated again.** Reported by @9990422 (#130).
+- `CustomImporter.detect_delimiter` and `suggest_column_names` read UTF-16 files, the encoding of many instrument exports.
+- `tga_importer` reads the Setaram text exports. Before, every field came back as `None`, without an error (#135).
+- A Setaram file with no known column, or with a column that holds no valid number, raises `ValueError` in both importers. Before, the import returned `None` or `NaN`.
+- `dsc_importer` returns the `heat_capacity` key for Setaram files too, as `None`. Reading it raised `KeyError`.
+- `load_tga_setaram` returned a run full of `NaN`: its file had been damaged by a spreadsheet. It reads the same run from the original export.
 - The documentation described an `avrami_method` that does not exist (it is `jmak_method`), and said that the DSC and TGA importers convert temperatures to kelvin: they return them in °C, as in the export.
 - The documentation on Read the Docs had stopped at 0.3.4: its builds ran on Python 3.8, which the library and the docs requirements no longer support. They run on Python 3.12 with the package installed, and the version shown comes from the package.
 

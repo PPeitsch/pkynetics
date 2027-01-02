@@ -16,8 +16,10 @@ same names, whatever the manufacturer.
      - TA Instruments, Mettler Toledo, Netzsch, Setaram
    * - :doc:`dilatometry_importer`
      - Text export with time, temperature and length change
+   * - :doc:`generic_txt_importer`
+     - Any other delimited text file: you name the columns
    * - :doc:`custom_importer`
-     - Any other delimited text file
+     - The same, giving every detail of the format by hand
 
 .. important::
 
@@ -32,4 +34,5 @@ To try the library without a file of your own, see :doc:`../../example_data`.
    dsc_importer
    tga_importer
    dilatometry_importer
+   generic_txt_importer
    custom_importer

@@ -60,7 +60,8 @@ class TestImporters(unittest.TestCase):
                 "Index;Time (s);Furnace Temperature (°C);Sample Temperature (°C);TG (mg);HeatFlow (mW)\n"
             )
             # Write data
-            dsc_data.to_csv(f, sep=";", decimal=",", index=True)
+            dsc_data.insert(3, "TG (mg)", 100.0)
+            dsc_data.to_csv(f, sep=";", decimal=",", index=True, header=False)
 
     def tearDown(self):
         # Clean up temporary files
@@ -258,7 +259,6 @@ class TestManufacturerDetection(unittest.TestCase):
 
     def test_bundled_dsc_files(self):
         for name in [
-            "dsc_setaram_duran.csv",
             "dsc_setaram_duran.txt",
             "dsc_tainstruments_eicosane.txt",
         ]:
@@ -277,9 +277,13 @@ class TestManufacturerDetection(unittest.TestCase):
                 data = dsc_importer(fetch(name))
                 self.assertIsNotNone(data["heat_flow"])
 
-    def test_bundled_tga_file(self):
-        data = tga_importer(fetch("tga_setaram_duran.csv"))
-        self.assertIsNotNone(data["weight"])
+    def test_tga_reads_a_simultaneous_dsc_tga_run(self):
+        path = fetch("dsc_setaram_duran.txt")
+        tga, dsc = tga_importer(path), dsc_importer(path)
+        for key in ("time", "temperature", "sample_temperature", "heat_flow", "weight"):
+            np.testing.assert_array_equal(tga[key], dsc[key])
+        self.assertAlmostEqual(tga["weight"][0], 240.908142)
+        self.assertAlmostEqual(tga["weight_percent"][0], 100.0)
 
     def test_setaram_export_without_the_name(self):
         """The whitespace-separated export names no manufacturer, only columns."""
@@ -321,3 +325,52 @@ class TestManufacturerDetection(unittest.TestCase):
                     self.assertEqual(detect_manufacturer(path), expected)
                 os.remove(path)
         os.rmdir(temp_dir)
+
+
+class TestSetaramWithoutData:
+    """An import with nothing in it is an error, not a dictionary of None."""
+
+    @pytest.mark.parametrize("importer", [tga_importer, dsc_importer])
+    def test_no_known_column(self, importer, tmp_path):
+        path = tmp_path / "run.txt"
+        path.write_text("a;b\n1;2\n3;4\n", encoding="utf-8")
+        with pytest.raises(ValueError, match="no known column"):
+            importer(str(path), manufacturer="Setaram")
+
+    @pytest.mark.parametrize("importer", [tga_importer, dsc_importer])
+    def test_numbers_damaged_by_a_spreadsheet(self, importer, tmp_path):
+        """Issue #135: "50.026.184" where the instrument wrote 50.026184."""
+        path = tmp_path / "run.csv"
+        path.write_text(
+            "Time (s);Furnace Temperature (°C);TG (mg)\n"
+            "0;50.026.184;54.190.552\n0,2;5.002.491;54.190.521\n",
+            encoding="latin-1",
+        )
+        with pytest.raises(ValueError, match="no valid number.*50.026.184"):
+            importer(str(path))
+
+    def test_an_empty_column_is_a_missing_signal(self, tmp_path):
+        path = tmp_path / "run.csv"
+        path.write_text("Time (s);TG (mg);HeatFlow (mW)\n0;10;\n1;9;\n")
+        data = tga_importer(str(path), manufacturer="Setaram")
+        assert data["heat_flow"] is None
+        np.testing.assert_allclose(data["weight"], [10, 9])
+
+    def test_a_few_invalid_values_stay_as_nan(self, tmp_path):
+        path = tmp_path / "run.csv"
+        path.write_text("Time (s);TG (mg)\n0;10,0\n1;---\n2;9,0\n", encoding="utf-8")
+        data = tga_importer(str(path), manufacturer="Setaram")
+        np.testing.assert_array_equal(data["weight_percent"], [100.0, np.nan, 90.0])
+
+    def test_the_whitespace_export(self, tmp_path):
+        path = tmp_path / "run.txt"
+        path.write_text(
+            "Duran 34.04mg\n\n"
+            "Index Time  Furnace   Sample     TG         HeatFlow\n"
+            "1     0     50.06274  53.444034  10.0       -11.195387   \n"
+            "2     0.3   50.061466 53.444034  9.5        -11.199047   \n",
+            encoding="utf-16",
+        )
+        data = tga_importer(str(path))
+        np.testing.assert_allclose(data["temperature"], [50.06274, 50.061466])
+        np.testing.assert_allclose(data["weight_percent"], [100.0, 95.0])
