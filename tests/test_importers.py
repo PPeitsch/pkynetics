@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from pkynetics.data import fetch
+from pkynetics.data import fetch, load_dsc_setaram, load_tga_setaram
 from pkynetics.data_import import dilatometry_importer, dsc_importer, tga_importer
 from pkynetics.data_import._manufacturer import detect_manufacturer
 
@@ -284,6 +284,14 @@ class TestManufacturerDetection(unittest.TestCase):
             np.testing.assert_array_equal(tga[key], dsc[key])
         self.assertAlmostEqual(tga["weight"][0], 240.908142)
         self.assertAlmostEqual(tga["weight_percent"][0], 100.0)
+
+    def test_the_setaram_loaders_return_numbers(self):
+        for load in (load_dsc_setaram, load_tga_setaram):
+            with self.subTest(loader=load.__name__):
+                data = load()
+                for key in ("time", "temperature", "heat_flow", "weight"):
+                    self.assertEqual(len(data[key]), 13002)
+                    self.assertTrue(np.all(np.isfinite(data[key])))
 
     def test_setaram_export_without_the_name(self):
         """The whitespace-separated export names no manufacturer, only columns."""
