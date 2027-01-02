@@ -4,7 +4,11 @@ import unittest
 
 import numpy as np
 
-from pkynetics.model_fitting_methods import jmak_equation, jmak_method
+from pkynetics.model_fitting_methods import (
+    jmak_equation,
+    jmak_half_time,
+    jmak_method,
+)
 
 
 class TestJMAKMethod(unittest.TestCase):
@@ -20,6 +24,14 @@ class TestJMAKMethod(unittest.TestCase):
         self.assertAlmostEqual(n, self.true_n, delta=0.05)
         self.assertAlmostEqual(k, self.true_k, delta=0.001)
         self.assertGreater(r_squared, 0.99)
+
+    def test_half_of_it_has_transformed_at_the_half_time(self):
+        # n = 1 or k = 1 hide a mix-up with the other convention, exp(-k t^n)
+        for k, n in [(0.01, 1.0), (0.01, 2.0), (0.05, 3.0), (2.0, 0.5), (1.0, 4.0)]:
+            with self.subTest(k=k, n=n):
+                t_half = jmak_half_time(k, n)
+                fraction = jmak_equation(np.array([t_half]), k, n)[0]
+                self.assertAlmostEqual(fraction, 0.5, places=12)
 
     def test_jmak_method_with_noise(self):
         np.random.seed(42)  # for reproducibility

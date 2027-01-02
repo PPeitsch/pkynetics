@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `dsc_setaram_duran.csv` and `tga_setaram_duran.csv` from the example data. Both were damaged and could not be read; `dsc_setaram_duran.txt` has the whole run.
 
 ### Fixed
+- `jmak_half_time` returned the half-time of the other JMAK convention, `1 - exp(-k t^n)`, instead of the `1 - exp(-(k t)^n)` that `jmak_equation` and `jmak_method` use. It was only right for n = 1 or k = 1: with k = 0.01 and n = 2 it gave 8.3 instead of 83.3. **Half-times calculated with earlier versions and n other than 1 have to be calculated again.** Reported by @9990422 (#130).
 - `CustomImporter.detect_delimiter` and `suggest_column_names` read UTF-16 files, the encoding of many instrument exports.
 - `tga_importer` reads the Setaram text exports. Before, every field came back as `None`, without an error (#135).
 - A Setaram file with no known column, or with a column that holds no valid number, raises `ValueError` in both importers. Before, the import returned `None` or `NaN`.
