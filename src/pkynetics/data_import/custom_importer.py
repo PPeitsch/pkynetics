@@ -7,6 +7,8 @@ import numpy as np
 import pandas as pd
 from pandas.core.arrays import ExtensionArray
 
+from ._encoding import detect_encoding
+
 logger = logging.getLogger(__name__)
 
 # Type aliases
@@ -17,6 +19,9 @@ ReturnDict = Dict[str, Optional[DataArray]]
 class CustomImporter:
     """
     A flexible importer for custom data formats.
+
+    Every detail of the format is given by hand. ``generic_txt_importer`` finds most
+    of them from the file.
     """
 
     def __init__(
@@ -103,7 +108,7 @@ class CustomImporter:
         common_delimiters = [",", ";", "\t", "|"]
 
         try:
-            with open(file_path, "r") as file:
+            with open(file_path, "r", encoding=detect_encoding(file_path)) as file:
                 lines = file.readlines()[:num_lines]
 
             for delimiter in common_delimiters:
@@ -136,7 +141,7 @@ class CustomImporter:
             if delimiter is None:
                 delimiter = CustomImporter.detect_delimiter(file_path)
 
-            with open(file_path, "r") as file:
+            with open(file_path, "r", encoding=detect_encoding(file_path)) as file:
                 first_line = file.readline().strip()
 
             return first_line.split(delimiter)

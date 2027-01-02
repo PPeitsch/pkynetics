@@ -49,4 +49,4 @@ See Also
 
 - :func:`~pkynetics.data_preprocessing.calculate_tga_transformed_fraction`: From the
   weight to the conversion the kinetic methods take
-- :doc:`custom_importer`: For other formats
+- :doc:`generic_txt_importer`: For other formats

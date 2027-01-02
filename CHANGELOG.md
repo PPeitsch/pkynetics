@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `generic_txt_importer` reads any delimited text export from the names or positions of its columns. It finds the encoding, the separator, the decimal mark and the start of the data (#74).
 - Documentation pages for JMAK, synthetic data and the dilatometry importer, and the API reference on the pages that only had a hand-written copy of it. The front page shows a real analysis and links to each task.
 - A test that runs every Python example of the documentation and the README.
 
@@ -19,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `dsc_setaram_duran.csv` and `tga_setaram_duran.csv` from the example data. Both were damaged and could not be read; `dsc_setaram_duran.txt` has the whole run.
 
 ### Fixed
+- `CustomImporter.detect_delimiter` and `suggest_column_names` read UTF-16 files, the encoding of many instrument exports.
 - `tga_importer` reads the Setaram text exports. Before, every field came back as `None`, without an error (#135).
 - A Setaram file with no known column, or with a column that holds no valid number, raises `ValueError` in both importers. Before, the import returned `None` or `NaN`.
 - `dsc_importer` returns the `heat_capacity` key for Setaram files too, as `None`. Reading it raised `KeyError`.

@@ -47,4 +47,4 @@ See Also
 --------
 
 - :doc:`../technique_analysis/dsc`: What to do with the curve
-- :doc:`custom_importer`: For other formats
+- :doc:`generic_txt_importer`: For other formats

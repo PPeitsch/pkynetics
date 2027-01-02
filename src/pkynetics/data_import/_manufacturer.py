@@ -42,7 +42,8 @@ def detect_manufacturer(file_path: str) -> str:
             return "Setaram"
         else:
             raise ValueError(
-                "Unable to detect manufacturer automatically. Please specify manually."
+                "Unable to detect manufacturer automatically. Please specify "
+                "manually, or read the file with generic_txt_importer."
             )
     except FileNotFoundError:
         logger.error(f"File not found: {file_path}")
